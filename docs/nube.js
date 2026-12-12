@@ -135,10 +135,12 @@
     '#nube .nb-tec div.foco{background:#f8c537;color:#1a1033}',
     /* visor de fotos */
     '#nube .nb-visor{position:absolute;left:0;top:0;width:1920px;height:1080px;background:#000}',
-    '#nube .nb-visor img{image-orientation:none;position:absolute;left:50%;top:50%;max-width:1920px;max-height:1080px;transform:translate(-50%,-50%);-webkit-transform:translate(-50%,-50%);transition:opacity .5s}',
-    '#nube .nb-visor img.r90{max-width:1080px;max-height:1920px;transform:translate(-50%,-50%) rotate(90deg);-webkit-transform:translate(-50%,-50%) rotate(90deg)}',
-    '#nube .nb-visor img.r180{transform:translate(-50%,-50%) rotate(180deg);-webkit-transform:translate(-50%,-50%) rotate(180deg)}',
-    '#nube .nb-visor img.r270{max-width:1080px;max-height:1920px;transform:translate(-50%,-50%) rotate(270deg);-webkit-transform:translate(-50%,-50%) rotate(270deg)}',
+    /* la foto siempre ocupa toda la pantalla que puede sin deformarse (object-fit: contain), aunque sea pequeña */
+    '#nube .nb-visor img{position:absolute;left:0;top:0;width:1920px;height:1080px;object-fit:contain;transition:opacity .5s}',
+    '#nube .nb-visor img.r90,#nube .nb-visor img.r270{left:420px;top:-420px;width:1080px;height:1920px}',
+    '#nube .nb-visor img.r90{transform:rotate(90deg);-webkit-transform:rotate(90deg)}',
+    '#nube .nb-visor img.r180{transform:rotate(180deg);-webkit-transform:rotate(180deg)}',
+    '#nube .nb-visor img.r270{transform:rotate(270deg);-webkit-transform:rotate(270deg)}',
     '#nube .nb-info{position:absolute;left:0;right:0;bottom:0;padding:26px 60px;background:linear-gradient(transparent,rgba(0,0,0,.85));font-size:26px;transition:opacity .4s}',
     '#nube .nb-info b{font-weight:600}',
     '#nube .nb-info .ay{color:#a8a3bf;font-size:21px;margin-top:6px}',
@@ -226,8 +228,10 @@
     }
     return 1;
   }
+  // Los navegadores modernos ya enderezan las fotos solos; el de la tele (Chrome 53) no: solo entonces giramos nosotros.
+  var AUTOGIRO = !!(window.CSS && window.CSS.supports && window.CSS.supports('image-orientation', 'from-image'));
   function orientacion(url, cb) {
-    if (!/\.jpe?g$/i.test(url)) { cb(1); return; }
+    if (AUTOGIRO || !/\.jpe?g$/i.test(url)) { cb(1); return; }
     var x = new XMLHttpRequest();
     x.open('GET', url, true); x.responseType = 'arraybuffer'; x.timeout = 15000;
     x.setRequestHeader('Range', 'bytes=0-131071');
