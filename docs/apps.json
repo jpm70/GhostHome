@@ -1,33 +1,121 @@
 {
-  "_info": "Lista de GhostHome. Tipos: app (app nativa de la tele, por id), web (se abre en Chromium a pantalla completa), proximamente (ficha sin acción). Cambia este fichero en GitHub y el lanzador se actualiza solo.",
+  "_info": "Lista de GhostHome. Tipos: app (app nativa o entrada HDMI de la tele, por id; com.webos.app.hdmiN), web (se abre en Chromium a pantalla completa), proximamente (ficha sin acción). Cambia este fichero en GitHub y el lanzador se actualiza solo.",
   "secciones": [
     {
-      "id": "apps",
-      "titulo": { "es": "Mis apps", "en": "My apps" },
+      "id": "tele",
+      "titulo": {
+        "es": "Tele",
+        "en": "TV"
+      },
       "items": [
-        { "tipo": "app", "id": "youtube.leanback.v4", "nombre": "YouTube" },
-        { "tipo": "app", "id": "lgchannels.eu", "nombre": "LG Channels" },
-        { "tipo": "app", "id": "com.webos.app.photovideo", "nombre": { "es": "Foto y Vídeo", "en": "Photo & Video" } },
-        { "tipo": "app", "id": "io.github.sarahahzub.chromium", "nombre": "Chromium" },
-        { "tipo": "app", "id": "org.webosbrew.hbchannel", "nombre": "Homebrew" }
+        {
+          "tipo": "app",
+          "id": "com.webos.app.hdmi3",
+          "nombre": "Movistar TV",
+          "icono": "img/hdmi.svg",
+          "color": "#0b5cab"
+        },
+        {
+          "tipo": "app",
+          "id": "com.webos.app.hdmi1",
+          "nombre": {
+            "es": "Otra caja (HDMI 1)",
+            "en": "Other box (HDMI 1)"
+          },
+          "icono": "img/hdmi.svg",
+          "color": "#334155"
+        },
+        {
+          "tipo": "app",
+          "id": "com.webos.app.hdmi2",
+          "nombre": "HDMI 2",
+          "icono": "img/hdmi.svg",
+          "color": "#334155"
+        }
+      ]
+    },
+    {
+      "id": "apps",
+      "titulo": {
+        "es": "Mis apps",
+        "en": "My apps"
+      },
+      "items": [
+        {
+          "tipo": "app",
+          "id": "youtube.leanback.v4",
+          "nombre": "YouTube"
+        },
+        {
+          "tipo": "app",
+          "id": "lgchannels.eu",
+          "nombre": "LG Channels"
+        },
+        {
+          "tipo": "app",
+          "id": "com.webos.app.photovideo",
+          "nombre": {
+            "es": "Foto y Vídeo",
+            "en": "Photo & Video"
+          }
+        },
+        {
+          "tipo": "app",
+          "id": "io.github.sarahahzub.chromium",
+          "nombre": "Chromium"
+        },
+        {
+          "tipo": "app",
+          "id": "org.webosbrew.hbchannel",
+          "nombre": "Homebrew"
+        }
       ]
     },
     {
       "id": "casa",
-      "titulo": { "es": "Lo nuestro", "en": "Our stuff" },
+      "titulo": {
+        "es": "Lo nuestro",
+        "en": "Our stuff"
+      },
       "items": [
-        { "tipo": "web", "url": "https://jpm70.github.io/GhostTV/", "icono": "img/tv.svg", "color": "#7c3aed",
-          "nombre": { "es": "TV en directo", "en": "Live TV" } },
-        { "tipo": "web", "url": "https://jpm70.github.io/RelojTablet/", "icono": "img/reloj.svg", "color": "#0e7490",
-          "nombre": { "es": "Reloj y tiempo", "en": "Clock & weather" } }
+        {
+          "tipo": "web",
+          "url": "https://jpm70.github.io/GhostTV/",
+          "icono": "img/tv.svg",
+          "color": "#7c3aed",
+          "nombre": {
+            "es": "TV en directo",
+            "en": "Live TV"
+          }
+        },
+        {
+          "tipo": "web",
+          "url": "https://jpm70.github.io/RelojTablet/",
+          "icono": "img/reloj.svg",
+          "color": "#0e7490",
+          "nombre": {
+            "es": "Reloj y tiempo",
+            "en": "Clock & weather"
+          }
+        }
       ]
     },
     {
       "id": "juegos",
-      "titulo": { "es": "Juegos", "en": "Games" },
+      "titulo": {
+        "es": "Juegos",
+        "en": "Games"
+      },
       "items": [
-        { "tipo": "proximamente", "icono": "img/juegos.svg", "color": "#334155",
-          "nombre": { "es": "Próximamente", "en": "Coming soon" } }
+        {
+          "tipo": "proximamente",
+          "icono": "img/juegos.svg",
+          "color": "#334155",
+          "nombre": {
+            "es": "Próximamente",
+            "en": "Coming soon"
+          }
+        }
       ]
     }
   ]

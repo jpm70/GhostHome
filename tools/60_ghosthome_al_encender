@@ -1,0 +1,20 @@
+#!/bin/sh
+# Abre GhostHome al arrancar la tele, en cuanto el sistema ya muestra algo en pantalla.
+# Se ejecuta desde /var/lib/webosbrew/init.d (Homebrew Channel, root). Va en segundo plano
+# para no retrasar el arranque. Para desactivarlo: borrar este fichero.
+APP=io.github.jpm70.ghosthome
+(
+  i=0; fg=''
+  while [ $i -lt 60 ]; do
+    fg=$(luna-send -n 1 -w 3000 luna://com.webos.applicationManager/getForegroundAppInfo '{}' </dev/null 2>/dev/null |
+         sed -n 's/.*"appId": *"\([^"]*\)".*/\1/p')
+    [ -n "$fg" ] && break
+    sleep 2; i=$((i + 1))
+  done
+  sleep 3
+  if [ "$fg" != "$APP" ]; then
+    luna-send -n 1 -w 5000 luna://com.webos.applicationManager/launch "{\"id\":\"$APP\"}" </dev/null >/dev/null 2>&1
+  fi
+  echo "$(date '+%F %T') primer plano: '${fg}' tras $i intentos; GhostHome lanzado" > /tmp/ghosthome-arranque.log
+) </dev/null >/dev/null 2>&1 &
+exit 0

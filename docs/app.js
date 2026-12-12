@@ -261,7 +261,8 @@
       var real = st.iconos[it.id];
       if (real && real.icon) { ico = '<img src="' + esc(real.icon) + '" alt="">'; }
       if (real && real.color && !color) { color = real.color; }
-    } else if (it.icono) {
+    }
+    if (!ico && it.icono) {
       ico = '<img src="' + esc(/^https?:/.test(it.icono) ? it.icono : st.base + it.icono) + '" alt="">';
     }
     if (!ico) { ico = '<span class="letra">' + esc(n.charAt(0).toUpperCase()) + '</span>'; }
@@ -323,6 +324,14 @@
         var base = f.className.replace(/\s*foco/g, '');
         f.className = activo ? base + ' foco' : base;
       }
+    }
+    /* si hay más filas de las que caben, desplazar para que la del foco se vea */
+    var cont = $('.gh-filas'), fl = st.filas[st.fila];
+    if (cont && fl && !fl.ajustes) {
+      var alto = fl.el.offsetHeight || 1, caben = Math.max(1, Math.floor(cont.clientHeight / alto));
+      var arriba = fl.el.offsetTop, primera = Math.round(cont.scrollTop / alto), r = Math.round(arriba / alto);
+      if (r < primera) { primera = r; } else if (r >= primera + caben) { primera = r - caben + 1; }
+      cont.scrollTop = primera * alto;
     }
     guarda('gh_foco', st.fila + ',' + (st.filas[st.fila] ? st.filas[st.fila].col : 0));
   }

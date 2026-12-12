@@ -37,7 +37,8 @@ body { background: #05070d; font-family: "LG Smart UI", "Segoe UI", Roboto, Aria
 .gh-tiempo .prox span { margin-left: 22px; }
 
 /* Filas de fichas */
-.gh-filas { position: absolute; top: 262px; left: 96px; right: 96px; bottom: 116px; }
+.gh-filas { position: absolute; top: 250px; left: 80px; right: 80px; bottom: 116px; overflow: hidden; padding: 0 16px; }
+.gh-fila { position: relative; }
 .gh-fila { height: 224px; }
 .gh-fila h2 { margin: 0 0 12px 6px; font-size: 28px; font-weight: 600; color: var(--suave); }
 .gh-pista { white-space: nowrap; height: 170px; }
@@ -94,3 +95,4 @@ body { background: #05070d; font-family: "LG Smart UI", "Segoe UI", Roboto, Aria
 }
 .gh-debug.ver { display: block; }
 #gh.claro .gh-ficha .ico .letra { background: #475467; }
+.gh-filas:after { content: ''; display: block; height: 230px; }
