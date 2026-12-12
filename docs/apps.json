@@ -118,15 +118,22 @@
       "items": [
         {
           "tipo": "app",
-          "id": "org.scummvm.scummvm",
-          "params": {
-            "target": "drascula-es"
-          },
+          "id": "com.limelight.webos",
           "nombre": {
-            "es": "Drascula",
-            "en": "Drascula"
+            "es": "Juegos del PC",
+            "en": "PC games"
           },
-          "color": "#7c2d12"
+          "color": "#1e293b"
+        },
+        {
+          "tipo": "web",
+          "url": "https://jpm70.github.io/GhostJuegos/",
+          "icono": "img/juegos.svg",
+          "color": "#4338ca",
+          "nombre": {
+            "es": "GhostJuegos",
+            "en": "GhostJuegos"
+          }
         },
         {
           "tipo": "app",
@@ -136,15 +143,6 @@
             "en": "2048"
           },
           "color": "#b45309"
-        },
-        {
-          "tipo": "app",
-          "id": "org.scummvm.scummvm",
-          "nombre": {
-            "es": "Aventuras (ScummVM)",
-            "en": "Adventures (ScummVM)"
-          },
-          "color": "#1b2138"
         }
       ]
     }
