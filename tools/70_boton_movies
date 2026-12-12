@@ -1,0 +1,36 @@
+#!/bin/sh
+# Botón MOVIES del mando (código 1083) -> abre GhostHome.
+# Solo LEE el mando IR (/dev/input/event1, «LGE RCU»): no se mete en ningún proceso de la tele.
+# MOVIES sigue abriendo la tienda (Rakuten ya no está), así que se cierra la tienda y se abre GhostHome.
+# Se ejecuta desde /var/lib/webosbrew/init.d (Homebrew Channel, root). Para quitarlo: borrar este fichero.
+DEV=/dev/input/event1
+APP=io.github.jpm70.ghosthome
+TIENDA=com.webos.app.discovery
+LOG=/tmp/ghosthome-boton.log
+mkdir /tmp/ghosthome-boton.lock 2>/dev/null || exit 0   # una sola copia
+primerplano() {
+  luna-send -n 1 -w 3000 luna://com.webos.applicationManager/getForegroundAppInfo '{}' </dev/null 2>/dev/null |
+    sed -n 's/.*"appId": *"\([^"]*\)".*/\1/p'
+}
+abre() {
+  luna-send -n 1 -w 5000 luna://com.webos.applicationManager/closeByAppId "{\"id\":\"$TIENDA\"}" </dev/null >/dev/null 2>&1
+  luna-send -n 1 -w 5000 luna://com.webos.applicationManager/launch "{\"id\":\"$APP\"}" </dev/null >/dev/null 2>&1
+}
+(
+  exec 3<"$DEV"
+  echo "$(date '+%F %T') escuchando $DEV" > "$LOG"
+  while :; do
+    ev=$(dd bs=16 count=1 <&3 2>/dev/null | hexdump -v -e '16/1 "%02x"')
+    if [ -z "$ev" ]; then sleep 1; continue; fi
+    case "$ev" in
+      *01003b0401000000)   # EV_KEY 1083 pulsado
+        (
+          sleep 1; abre
+          sleep 2; [ "$(primerplano)" = "$TIENDA" ] && abre
+          echo "$(date '+%F %T') MOVIES -> GhostHome (en pantalla: $(primerplano))" >> "$LOG"
+        ) </dev/null >/dev/null 2>&1 &
+        ;;
+    esac
+  done
+) </dev/null >/dev/null 2>&1 &
+exit 0

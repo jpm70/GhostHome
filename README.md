@@ -38,5 +38,10 @@ luna-send -i luna://com.webos.appInstallService/dev/install '{"id":"com.ares.def
 
 Parámetros de lanzamiento del cargador: `{"base": "https://otra.url/"}` para probar otra copia (`"default"` vuelve a GitHub) y `{"debug": true}` para el panel de diagnóstico.
 
+## Scripts de la tele (root)
+Van en `/var/lib/webosbrew/init.d/` (Homebrew Channel los ejecuta al arrancar); se quitan borrando el fichero.
+- [`tools/60_ghosthome_al_encender`](tools/60_ghosthome_al_encender): abre GhostHome al encender la tele.
+- [`tools/70_boton_movies`](tools/70_boton_movies): el botón **MOVIES** del mando abre GhostHome. Solo lee el mando IR (`/dev/input/event1`), sin inyectar nada en los procesos de la tele.
+
 ## Compatibilidad
 Escrito en JavaScript ES5 porque el motor web del sistema en webOS 4.5 es Chrome 53. Probado en una LG UM7100PLB (webOS 4.10.2).
