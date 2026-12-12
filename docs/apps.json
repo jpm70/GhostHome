@@ -117,13 +117,34 @@
       },
       "items": [
         {
-          "tipo": "proximamente",
-          "icono": "img/juegos.svg",
-          "color": "#334155",
+          "tipo": "app",
+          "id": "org.scummvm.scummvm",
+          "params": {
+            "target": "drascula-es"
+          },
           "nombre": {
-            "es": "Próximamente",
-            "en": "Coming soon"
-          }
+            "es": "Drascula",
+            "en": "Drascula"
+          },
+          "color": "#7c2d12"
+        },
+        {
+          "tipo": "app",
+          "id": "com.gabrielecirulli.app2048.webos",
+          "nombre": {
+            "es": "2048",
+            "en": "2048"
+          },
+          "color": "#b45309"
+        },
+        {
+          "tipo": "app",
+          "id": "org.scummvm.scummvm",
+          "nombre": {
+            "es": "Aventuras (ScummVM)",
+            "en": "Adventures (ScummVM)"
+          },
+          "color": "#1b2138"
         }
       ]
     }
