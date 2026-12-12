@@ -415,10 +415,11 @@
   /* ---------- visor de fotos ---------- */
   function abreFoto(lista, i, pase) {
     pantalla = 'foto'; foto.lista = lista; foto.i = Math.max(0, i); foto.pase = !!pase;
-    caja.innerHTML = '<div class="nb-visor"><img alt=""><div class="nb-info"></div></div>';
-    muestraFoto();
+    caja.innerHTML = '<div class="nb-visor"><img alt=""><div class="nb-info oculto"></div></div>';
+    muestraFoto(!foto.pase);
   }
-  function muestraFoto() {
+  /* conInfo: mostrar nombre y controles (al moverse con el mando). En el pase automático, solo la imagen. */
+  function muestraFoto(conInfo) {
     var it = foto.lista[foto.i], img = $('.nb-visor img'), url = rutaUrl(ex.ruta) + it.url, mi = foto.i;
     if (foto.timer) { clearTimeout(foto.timer); foto.timer = null; }
     img.className = 'oculto';
@@ -434,12 +435,12 @@
       };
       nueva.onerror = function () {
         if (pantalla !== 'foto' || mi !== foto.i) { return; }
-        infoFoto(t('noFoto'));
+        if (!foto.pase) { infoFoto(t('noFoto')); }
         if (foto.pase) { foto.timer = setTimeout(function () { pasaFoto(1, true); }, 2000); }
       };
       nueva.src = url;
     });
-    infoFoto();
+    if (conInfo) { infoFoto(); } else { $('.nb-info').className = 'nb-info oculto'; }
   }
   function precarga() {
     var sig = foto.lista[(foto.i + 1) % foto.lista.length];
@@ -457,7 +458,7 @@
     var n = foto.lista.length;
     foto.i = (foto.i + d + n) % n;
     if (!auto) { ultimoToque = ahoraMs(); }
-    muestraFoto();
+    muestraFoto(!auto);
   }
   function teclaFoto(k) {
     if (k === 37) { pasaFoto(-1); }
