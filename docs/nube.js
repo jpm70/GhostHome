@@ -507,13 +507,11 @@
   function claveVideo(it) { return rutaUrl(ex.ruta).slice(base.length) + it.url; }
   function abreVideo(lista, i) {
     pantalla = 'video'; vid.lista = lista; vid.i = Math.max(0, i);
-    caja.innerHTML = '<div class="nb-visor"><video></video><div class="nb-info"></div></div>';
+    caja.innerHTML = '<div class="nb-visor"><video></video><div class="nb-info oculto"></div></div>';
     vid.el = $('video');
     var v = vid.el;
     v.addEventListener('timeupdate', pintaBarra);
-    v.addEventListener('waiting', function () { infoVideo(t('cargando')); });
-    v.addEventListener('playing', function () { infoVideo(); });
-    v.addEventListener('pause', function () { infoVideo(); });
+    /* nombre, barra y controles solo cuando se pulsa el mando (como en el pase de fotos) */
     v.addEventListener('ended', finVideo);
     v.addEventListener('error', function () {
       if (pantalla !== 'video') { return; }
@@ -538,7 +536,7 @@
     } else {
       reproduce(v);
     }
-    infoVideo();
+    var info = $('.nb-info'); if (info) { info.className = 'nb-info oculto'; }
   }
   function pintaPregunta() {
     var q = vid.pregunta;
@@ -579,12 +577,7 @@
   function finVideo() {
     if (pantalla !== 'video') { return; }
     guardaPos(claveVideo(vid.lista[vid.i]), null);
-    if (vid.i + 1 >= vid.lista.length) { volverDeVideo(); return; }
-    var sig = vid.lista[vid.i + 1], n = 5;
-    vid.sig = { t: null };
-    function pinta() { centro('<div>' + esc(t('siguiente')) + t('enS') + n + t('seg') + '</div><small>' + esc(sig.nombre) + '</small><small>' + esc(t('ahora')) + '</small>'); }
-    pinta();
-    vid.sig.t = setInterval(function () { n--; if (n <= 0) { siguienteVideo(); } else { pinta(); } }, 1000);
+    siguienteVideo(); // sin aviso: pasa directamente al siguiente (o vuelve a la carpeta si era el último)
   }
   function siguienteVideo() {
     if (vid.sig) { clearInterval(vid.sig.t); vid.sig = null; }
