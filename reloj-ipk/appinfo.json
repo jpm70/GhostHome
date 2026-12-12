@@ -1,0 +1,14 @@
+{
+  "id": "io.github.jpm70.reloj",
+  "version": "1.0.0",
+  "vendor": "Un Fantasma en el Sistema",
+  "type": "web",
+  "main": "index.html",
+  "title": "Reloj",
+  "icon": "icon.png",
+  "largeIcon": "largeIcon.png",
+  "bgColor": "#0e7490",
+  "iconColor": "#0e7490",
+  "resolution": "1920x1080",
+  "disableBackHistoryAPI": true
+}

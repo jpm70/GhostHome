@@ -89,14 +89,14 @@
           }
         },
         {
-          "tipo": "web",
-          "url": "https://jpm70.github.io/RelojTablet/",
-          "icono": "img/reloj.svg",
-          "color": "#0e7490",
+          "tipo": "app",
+          "id": "io.github.jpm70.reloj",
           "nombre": {
             "es": "Reloj y tiempo",
             "en": "Clock & weather"
-          }
+          },
+          "icono": "img/reloj.svg",
+          "color": "#0e7490"
         }
       ]
     },

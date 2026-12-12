@@ -38,6 +38,12 @@ luna-send -i luna://com.webos.appInstallService/dev/install '{"id":"com.ares.def
 
 Parámetros de lanzamiento del cargador: `{"base": "https://otra.url/"}` para probar otra copia (`"default"` vuelve a GitHub) y `{"debug": true}` para el panel de diagnóstico.
 
+## App Reloj (salvapantallas)
+[`reloj-ipk/`](reloj-ipk) es una app mínima (`io.github.jpm70.reloj`) que abre [RelojTablet](https://github.com/jpm70/RelojTablet) en el motor web de la tele, sin Chromium. GhostHome la abre cuando lleva un rato en pantalla sin que nadie toque el mando (5 min por defecto; se cambia en el botón «Reloj» del pie: 5, 10, 30 min o nunca). En el reloj: ◀ ▶ cambian de panel, OK abre el pomodoro y Atrás vuelve a GhostHome.
+```bash
+python tools/build_ipk.py reloj-ipk
+```
+
 ## Scripts de la tele (root)
 Van en `/var/lib/webosbrew/init.d/` (Homebrew Channel los ejecuta al arrancar); se quitan borrando el fichero.
 - [`tools/60_ghosthome_al_encender`](tools/60_ghosthome_al_encender): abre GhostHome al encender la tele.

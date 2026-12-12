@@ -15,7 +15,7 @@
   var T = {
     es: {
       sub: 'Inicio de la casa', idioma: 'English', tema_o: 'Tema claro', tema_c: 'Tema oscuro',
-      recargar: 'Recargar', abriendo: 'Abriendo', fallo: 'No se pudo abrir', soloTV: 'Esto solo funciona en la tele',
+      recargar: 'Recargar', reloj: 'Reloj', nunca: 'nunca', abriendo: 'Abriendo', fallo: 'No se pudo abrir', soloTV: 'Esto solo funciona en la tele',
       prox: 'Próximamente', sens: 'Sensación', lluvia: 'lluvia', sinTiempo: 'Tiempo no disponible',
       dias: ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'],
       meses: ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'],
@@ -24,7 +24,7 @@
     },
     en: {
       sub: 'Home of the house', idioma: 'Español', tema_o: 'Light theme', tema_c: 'Dark theme',
-      recargar: 'Reload', abriendo: 'Opening', fallo: 'Could not open', soloTV: 'This only works on the TV',
+      recargar: 'Reload', reloj: 'Clock', nunca: 'never', abriendo: 'Opening', fallo: 'Could not open', soloTV: 'This only works on the TV',
       prox: 'Coming soon', sens: 'Feels like', lluvia: 'rain', sinTiempo: 'Weather unavailable',
       dias: ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'],
       meses: ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'],
@@ -91,7 +91,7 @@
 
   function lanzaApp(id, params, titulo) {
     if (!st.tv) { aviso(t('soloTV') + ' (' + id + ')'); return; }
-    aviso(t('abriendo') + ' ' + titulo + '…');
+    if (titulo) { aviso(t('abriendo') + ' ' + titulo + '…'); }
     log('launch ' + id + ' ' + JSON.stringify(params || {}));
     luna('luna://com.webos.applicationManager/launch', { id: id, params: params || {} }, function (r) {
       log('launch -> ' + JSON.stringify(r));
@@ -302,6 +302,7 @@
     var botones = [
       { txt: t('idioma'), accion: 'idioma' },
       { txt: st.tema === 'claro' ? t('tema_c') : t('tema_o'), accion: 'tema' },
+      { txt: t('reloj') + ': ' + (st.reposo ? st.reposo + ' min' : t('nunca')), accion: 'reposo' },
       { txt: t('recargar'), accion: 'recargar' }
     ];
     fichas = [];
@@ -346,12 +347,32 @@
     else if (it.tipo === 'accion') {
       if (it.accion === 'idioma') { st.lang = st.lang === 'es' ? 'en' : 'es'; guarda('gh_lang', st.lang); montaEsqueleto(); st.fila = st.filas.length - 1; st.filas[st.fila].col = 0; marcaFoco(); }
       else if (it.accion === 'tema') { st.tema = st.tema === 'claro' ? 'oscuro' : 'claro'; guarda('gh_tema', st.tema); montaEsqueleto(); st.fila = st.filas.length - 1; st.filas[st.fila].col = 1; marcaFoco(); }
+      else if (it.accion === 'reposo') {
+        var ops = [5, 10, 30, 0], k = ops.indexOf(st.reposo);
+        st.reposo = ops[(k + 1) % ops.length]; guarda('gh_reposo', String(st.reposo));
+        montaEsqueleto(); st.fila = st.filas.length - 1; st.filas[st.fila].col = 2; marcaFoco();
+      }
       else if (it.accion === 'recargar') { location.reload(); }
+    }
+  }
+
+  /* ---------- reloj de reposo (salvapantallas) ----------
+     Si GhostHome está en pantalla y nadie toca el mando en st.reposo minutos, abre la app Reloj (RelojTablet).
+     Atrás en el reloj lo cierra y se vuelve aquí. Viendo otra app (Movistar, YouTube…) no hace nada. */
+  var RELOJ = 'io.github.jpm70.reloj';
+  function actividad() { st.ultimaAct = new Date().getTime(); }
+  function vigilaReposo() {
+    if (!st.tv || !st.reposo || document.webkitHidden || document.hidden) { return; }
+    if (new Date().getTime() - st.ultimaAct > st.reposo * 60000) {
+      log('reposo ' + st.reposo + ' min: abro el reloj');
+      actividad();
+      lanzaApp(RELOJ, {});
     }
   }
 
   /* ---------- mando ---------- */
   function tecla(e) {
+    actividad();
     var k = e.keyCode, f = st.filas[st.fila];
     if (!f) { return; }
     if (k === 37) { if (f.col > 0) { f.col--; } }                                   // izquierda
@@ -388,6 +409,8 @@
     st.tv = !!window.PalmServiceBridge;
     st.lang = lee('gh_lang') || 'es';
     st.tema = lee('gh_tema') || 'oscuro';
+    st.reposo = lee('gh_reposo') === null ? 5 : parseInt(lee('gh_reposo'), 10) || 0;
+    actividad();
     try { st.tiempo = JSON.parse(lee('gh_tiempo') || 'null'); } catch (e) {}
     var foco = (lee('gh_foco') || '0,0').split(',');
     st.fila = parseInt(foco[0], 10) || 0;
@@ -401,6 +424,8 @@
     document.addEventListener('keydown', tecla, true);
     root.addEventListener('mouseover', raton);
     root.addEventListener('click', raton);
+    document.addEventListener('mousemove', actividad, true);
+    setInterval(vigilaReposo, 20000);
     window.addEventListener('resize', escala);
     escala();
 
@@ -409,7 +434,7 @@
     setInterval(pintaHora, 10000);
     setInterval(cargaTiempo, 15 * 60 * 1000);
     /* al volver al lanzador desde otra app, refrescar hora y tiempo */
-    document.addEventListener('webkitvisibilitychange', function () { if (!document.webkitHidden) { pintaHora(); } });
+    document.addEventListener('webkitvisibilitychange', function () { if (!document.webkitHidden) { pintaHora(); actividad(); } });
   }
 
   window.GhostHome = { start: start, version: VERSION, log: log };

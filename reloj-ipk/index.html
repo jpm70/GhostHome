@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><title>Reloj</title>
+<style>html,body{margin:0;height:100%;background:#000;color:#9fb4cc;font:34px Arial,sans-serif;overflow:hidden}#m{position:absolute;top:46%;width:100%;text-align:center}</style>
+</head><body><div id="m">Cargando el reloj…</div>
+<script>
+/* Abre RelojTablet (GitHub Pages) dentro de esta app, en el motor web de la tele.
+   RelojTablet está en ES5, así que funciona con el Chrome 53 de webOS 4.5. */
+var URL_RELOJ = 'https://jpm70.github.io/RelojTablet/';
+document.addEventListener('keydown', function (e) { if (e.keyCode === 461 || e.keyCode === 27) { window.close(); } }, false);
+if (navigator.onLine === false) {
+  document.getElementById('m').innerHTML = 'Sin conexión · reintento en 15 s';
+  setTimeout(function () { location.reload(); }, 15000);
+} else {
+  location.replace(URL_RELOJ);
+}
+</script></body></html>

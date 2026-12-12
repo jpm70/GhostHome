@@ -1,13 +1,15 @@
 #!/usr/bin/env python3
 """Empaqueta el cargador de GhostHome como IPK de webOS (sin herramientas de LG).
 
-Uso: python tools/build_ipk.py   ->  dist/io.github.jpm70.ghosthome_<versión>_all.ipk
-Incluye ipk/ y una copia de docs/ en local/ (para arrancar sin red la primera vez).
+Uso: python tools/build_ipk.py            ->  dist/io.github.jpm70.ghosthome_<versión>_all.ipk
+     python tools/build_ipk.py reloj-ipk  ->  dist/io.github.jpm70.reloj_<versión>_all.ipk
+El de GhostHome incluye ipk/ y una copia de docs/ en local/ (para arrancar sin red la primera vez).
 """
-import io, json, os, tarfile, time, hashlib
+import io, json, os, sys, tarfile, time, hashlib
 
 RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-info = json.load(open(os.path.join(RAIZ, 'ipk', 'appinfo.json'), encoding='utf-8'))
+CARPETA = sys.argv[1] if len(sys.argv) > 1 else 'ipk'
+info = json.load(open(os.path.join(RAIZ, CARPETA, 'appinfo.json'), encoding='utf-8'))
 APP, VER = info['id'], info['version']
 PREF = './usr/palm/applications/%s/' % APP
 AHORA = int(time.time())
@@ -47,8 +49,9 @@ def ficheros(origen, destino):
 
 
 data = [('./', None), ('./usr/', None), ('./usr/palm/', None), ('./usr/palm/applications/', None)]
-data += ficheros(os.path.join(RAIZ, 'ipk'), PREF)
-data += ficheros(os.path.join(RAIZ, 'docs'), PREF + 'local/')
+data += ficheros(os.path.join(RAIZ, CARPETA), PREF)
+if CARPETA == 'ipk':
+    data += ficheros(os.path.join(RAIZ, 'docs'), PREF + 'local/')
 pkginfo = json.dumps({'app': APP, 'id': APP, 'loc_name': info['title'], 'package_format_version': 2,
                       'vendor': info.get('vendor', ''), 'version': VER}, indent=2).encode()
 data += [('./usr/palm/packages/', None), ('./usr/palm/packages/%s/' % APP, None),
