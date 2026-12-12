@@ -62,7 +62,10 @@
   function guarda(k, v) { api.guarda(k, v); }
   function log(m) { api.log('nube: ' + m); }
   function ahoraMs() { return new Date().getTime(); }
-  function reproduce(v) { try { var p = reproduce(v); if (p && p.catch) { p.catch(function () {}); } } catch (e) {} }
+  function reproduce(v) {
+    try { var p = v.play(); if (p && p.then) { p.then(null, function (err) { log('play() rechazado: ' + (err && err.name)); }); } }
+    catch (e) { log('play() excepción: ' + e); }
+  }
 
   /* ---------- SHA-256 (para guardar el PIN sin que se pueda leer) ---------- */
   function sha256(msg) {
