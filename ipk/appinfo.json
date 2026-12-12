@@ -1,0 +1,15 @@
+{
+  "id": "io.github.jpm70.ghosthome",
+  "version": "1.0.0",
+  "vendor": "Un Fantasma en el Sistema",
+  "type": "web",
+  "main": "index.html",
+  "title": "GhostHome",
+  "icon": "icon.png",
+  "largeIcon": "largeIcon.png",
+  "bgColor": "#1a1033",
+  "iconColor": "#1a1033",
+  "resolution": "1920x1080",
+  "disableBackHistoryAPI": true,
+  "handlesRelaunch": true
+}

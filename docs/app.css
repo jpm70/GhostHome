@@ -1,0 +1,96 @@
+/* GhostHome — estilos. Pensado para 1920x1080 y para el motor web de webOS 4.5 (Chrome 53). */
+html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; }
+body { background: #05070d; font-family: "LG Smart UI", "Segoe UI", Roboto, Arial, sans-serif; }
+
+#gh {
+  --fondo1: #0b1020; --fondo2: #1a1033; --fondo3: #05070d;
+  --texto: #eef2ff; --suave: #9aa6c4; --tarjeta: rgba(255,255,255,.07);
+  --borde: rgba(255,255,255,.12); --foco: #f5c542; --sombra: rgba(0,0,0,.55);
+  position: absolute; top: 0; left: 0; width: 1920px; height: 1080px;
+  transform-origin: 0 0; overflow: hidden; color: var(--texto);
+  background: radial-gradient(ellipse at 15% 0%, var(--fondo2) 0%, var(--fondo1) 45%, var(--fondo3) 100%);
+}
+#gh.claro {
+  --fondo1: #e8edf7; --fondo2: #f6f1ff; --fondo3: #d7deec;
+  --texto: #101828; --suave: #475467; --tarjeta: rgba(255,255,255,.75);
+  --borde: rgba(16,24,40,.12); --foco: #b45309; --sombra: rgba(16,24,40,.18);
+}
+
+/* Cabecera: logo + reloj + tiempo */
+.gh-cab { position: absolute; top: 48px; left: 96px; right: 96px; height: 190px; }
+.gh-marca { position: absolute; left: 0; top: 18px; height: 150px; }
+.gh-marca img { width: 128px; height: 128px; vertical-align: middle; }
+.gh-marca .nom { display: inline-block; vertical-align: middle; margin-left: 12px; }
+.gh-marca .nom b { display: block; font-size: 52px; font-weight: 700; letter-spacing: 1px; }
+.gh-marca .nom span { display: block; font-size: 22px; color: var(--suave); margin-top: 4px; }
+
+.gh-hora { position: absolute; left: 560px; top: 10px; }
+.gh-hora .h { font-size: 112px; font-weight: 300; line-height: 1; letter-spacing: 2px; }
+.gh-hora .f { font-size: 28px; color: var(--suave); margin-top: 10px; }
+
+.gh-tiempo { position: absolute; right: 0; top: 14px; text-align: right; }
+.gh-tiempo .ahora { white-space: nowrap; }
+.gh-tiempo svg { width: 96px; height: 96px; vertical-align: middle; }
+.gh-tiempo .t { display: inline-block; vertical-align: middle; font-size: 84px; font-weight: 300; margin-left: 14px; }
+.gh-tiempo .d { font-size: 26px; color: var(--suave); margin-top: 6px; }
+.gh-tiempo .prox { margin-top: 10px; font-size: 22px; color: var(--suave); }
+.gh-tiempo .prox span { margin-left: 22px; }
+
+/* Filas de fichas */
+.gh-filas { position: absolute; top: 262px; left: 96px; right: 96px; bottom: 116px; }
+.gh-fila { height: 224px; }
+.gh-fila h2 { margin: 0 0 12px 6px; font-size: 28px; font-weight: 600; color: var(--suave); }
+.gh-pista { white-space: nowrap; height: 170px; }
+
+.gh-ficha {
+  display: inline-block; vertical-align: top; position: relative;
+  width: 260px; height: 158px; margin: 0 28px 0 8px; border-radius: 20px;
+  background: var(--tarjeta); border: 2px solid var(--borde); overflow: hidden;
+  box-shadow: 0 10px 30px var(--sombra); cursor: pointer;
+  -webkit-transition: -webkit-transform .12s ease, border-color .12s ease;
+  transition: transform .12s ease, border-color .12s ease;
+}
+.gh-ficha .ico { position: absolute; top: 18px; left: 0; right: 0; height: 84px; text-align: center; }
+.gh-ficha .ico img { max-width: 110px; max-height: 84px; }
+.gh-ficha .ico .letra {
+  display: inline-block; width: 84px; height: 84px; line-height: 84px; border-radius: 20px;
+  font-size: 46px; font-weight: 700; color: #fff; background: rgba(255,255,255,.15);
+}
+.gh-ficha .txt {
+  position: absolute; left: 10px; right: 10px; bottom: 12px; text-align: center;
+  font-size: 23px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.gh-ficha.con-color .txt { color: #fff; }
+.gh-ficha.apagada { opacity: .55; }
+.gh-ficha.foco {
+  border-color: var(--foco); -webkit-transform: scale(1.09); transform: scale(1.09);
+  box-shadow: 0 0 0 4px var(--foco), 0 16px 40px var(--sombra);
+}
+
+/* Pie */
+.gh-pie { position: absolute; left: 96px; right: 96px; bottom: 36px; height: 64px; }
+.gh-pie .web { position: absolute; left: 6px; top: 18px; font-size: 22px; color: var(--suave); }
+.gh-pie .ajustes { position: absolute; right: 0; top: 0; white-space: nowrap; }
+.gh-boton {
+  display: inline-block; margin-left: 18px; padding: 14px 26px; border-radius: 40px;
+  font-size: 22px; background: var(--tarjeta); border: 2px solid var(--borde); cursor: pointer;
+}
+.gh-boton.foco { border-color: var(--foco); box-shadow: 0 0 0 3px var(--foco); }
+
+/* Aviso flotante */
+.gh-aviso {
+  position: absolute; left: 50%; bottom: 140px; width: 900px; margin-left: -450px;
+  padding: 22px 30px; border-radius: 18px; text-align: center; font-size: 26px;
+  background: rgba(0,0,0,.82); color: #fff; opacity: 0;
+  -webkit-transition: opacity .25s; transition: opacity .25s; pointer-events: none;
+}
+.gh-aviso.ver { opacity: 1; }
+
+/* Diagnóstico (?debug=1 o tecla roja) */
+.gh-debug {
+  position: absolute; left: 20px; top: 20px; width: 900px; max-height: 1000px; overflow: hidden;
+  font: 16px/1.35 Consolas, monospace; background: rgba(0,0,0,.85); color: #8f8; padding: 10px;
+  white-space: pre-wrap; display: none; z-index: 9;
+}
+.gh-debug.ver { display: block; }
+#gh.claro .gh-ficha .ico .letra { background: #475467; }

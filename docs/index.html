@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>GhostHome — Un Fantasma en el Sistema</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="img/logo.png">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<div id="gh"></div>
+<script src="app.js"></script>
+<script>
+/* Vista previa web: en la tele lo arranca el cargador del IPK. */
+(function () {
+  var r = new XMLHttpRequest();
+  r.open('GET', 'apps.json?t=' + Date.now(), true);
+  r.onload = function () { GhostHome.start({ apps: JSON.parse(r.responseText), base: './', origen: 'web' }); };
+  r.onerror = function () { document.body.innerHTML = '<p style="color:#fff;font:24px sans-serif;padding:40px">No se pudo cargar apps.json</p>'; };
+  r.send();
+})();
+</script>
+</body>
+</html>

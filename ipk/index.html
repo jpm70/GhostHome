@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>GhostHome</title>
+<style>
+html,body{margin:0;width:100%;height:100%;background:#05070d;color:#eef2ff;font-family:"LG Smart UI",Arial,sans-serif;overflow:hidden}
+#carga{position:absolute;top:50%;left:0;right:0;margin-top:-60px;text-align:center;font-size:30px;color:#9aa6c4}
+#carga img{width:96px;height:96px;display:block;margin:0 auto 16px}
+</style>
+</head>
+<body>
+<div id="carga"><img src="largeIcon.png" alt="">GhostHome…</div>
+<script>
+/*
+ * Cargador de GhostHome. Va instalado en la tele (IPK) y NO cambia: descarga de GitHub Pages
+ * la interfaz (app.css, app.js) y la lista (apps.json). Si no hay red usa la última copia
+ * guardada y, si no hay ninguna, la copia que trae el propio IPK (carpeta local/).
+ * Parámetros de lanzamiento (luna applicationManager/launch, "params"):
+ *   {"base":"https://otra.url/"}  -> usar otra base (pruebas); {"base":"default"} -> volver a GitHub
+ *   {"debug":true|false}          -> panel de diagnóstico
+ */
+(function () {
+  'use strict';
+  var DEF = 'https://jpm70.github.io/GhostHome/';
+  var LOCAL = 'local/';
+  var caja = document.getElementById('carga');
+
+  function lee(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+  function guarda(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+  function borra(k) { try { localStorage.removeItem(k); } catch (e) {} }
+
+  var p = {};
+  try { p = JSON.parse((window.PalmSystem && window.PalmSystem.launchParams) || '{}') || {}; } catch (e) {}
+  if (p.base) { if (p.base === 'default') { borra('gh_base'); } else { guarda('gh_base', p.base); } }
+  if (p.debug !== undefined) { guarda('gh_debug', p.debug ? '1' : '0'); }
+  var base = lee('gh_base') || DEF;
+
+  function get(url, ok, ko) {
+    var r = new XMLHttpRequest();
+    r.open('GET', url, true); r.timeout = 7000;
+    r.onload = function () { if ((r.status >= 200 && r.status < 300) || (r.status === 0 && r.responseText)) { ok(r.responseText); } else { ko(r.status); } };
+    r.onerror = r.ontimeout = function () { ko('red'); };
+    r.send();
+  }
+
+  function arranca(css, js, apps, b, origen) {
+    var s = document.createElement('style'); s.textContent = css; document.head.appendChild(s);
+    var sc = document.createElement('script'); sc.text = js; document.body.appendChild(sc);
+    caja.parentNode.removeChild(caja);
+    window.GhostHome.start({ apps: JSON.parse(apps), base: b, origen: origen });
+  }
+
+  function descarga(b, ok, ko) {
+    var t = '?t=' + Date.now(), res = {}, faltan = 3, fallo = false;
+    function uno(nombre) {
+      get(b + nombre + t, function (txt) {
+        res[nombre] = txt;
+        if (--faltan === 0 && !fallo) {
+          try { JSON.parse(res['apps.json']); } catch (e) { fallo = true; ko('apps.json mal formado'); return; }
+          ok(res);
+        }
+      }, function (e) { if (!fallo) { fallo = true; ko(nombre + ': ' + e); } });
+    }
+    uno('app.css'); uno('app.js'); uno('apps.json');
+  }
+
+  function usaCacheOLocal(motivo) {
+    var c = null;
+    try { c = JSON.parse(lee('gh_cache') || 'null'); } catch (e) {}
+    if (c && c.js) { arranca(c.css, c.js, c.apps, c.base, 'caché (' + motivo + ')'); return; }
+    descarga(LOCAL, function (r) { arranca(r['app.css'], r['app.js'], r['apps.json'], LOCAL, 'copia del IPK (' + motivo + ')'); },
+      function (e) { caja.innerHTML = 'GhostHome: sin conexión (' + motivo + ' / ' + e + ')'; setTimeout(function () { location.reload(); }, 15000); });
+  }
+
+  descarga(base, function (r) {
+    guarda('gh_cache', JSON.stringify({ base: base, css: r['app.css'], js: r['app.js'], apps: r['apps.json'], fecha: new Date().toISOString() }));
+    arranca(r['app.css'], r['app.js'], r['apps.json'], base, 'red');
+  }, usaCacheOLocal);
+
+  /* Al volver a lanzarlo estando abierto (p. ej. con un botón del mando), recargar para traer cambios */
+  document.addEventListener('webOSRelaunch', function () { location.reload(); });
+})();
+</script>
+</body>
+</html>

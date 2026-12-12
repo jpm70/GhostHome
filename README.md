@@ -1,0 +1,42 @@
+# GhostHome
+
+Lanzador propio para una TV LG con webOS 4.5 (rooteada con Homebrew Channel): hora, fecha y tiempo arriba, y filas con las apps de la tele, las webs de la casa y los juegos. **Se actualiza desde este repositorio**: lo que se cambie aquí aparece en la tele la próxima vez que se abra.
+
+**▶ Vista previa web:** https://jpm70.github.io/GhostHome/ (en el navegador del PC las apps nativas no se abren; eso solo funciona en la tele).
+
+Parte del proyecto [Un Fantasma en el Sistema](https://www.unfantasmaenelsistema.com).
+
+## Cómo funciona
+- En la tele se instala **una sola vez** un IPK pequeño (`ipk/`), el *cargador*.
+- Cada vez que se abre, el cargador descarga de GitHub Pages (`docs/`) la interfaz (`app.js`, `app.css`) y la lista (`apps.json`), y guarda una copia.
+- Sin conexión usa la última copia guardada y, si no hay ninguna, la que lleva el propio IPK.
+- Las apps nativas se abren con el servicio `applicationManager` de webOS; las webs de la casa y los juegos se abren en el [Chromium de Homebrew](https://github.com/sarahahzub/WebOS-Chromium) a pantalla completa (`{"target": url, "fullscreen": true}`).
+- La lista de apps instaladas y sus iconos se leen a través del servicio de Homebrew Channel, porque webOS no los da a una app normal. Los iconos son los de la propia tele: aquí no se aloja ningún logo de terceros.
+
+## Cambiar lo que sale
+Edita [`docs/apps.json`](docs/apps.json). Tipos de ficha:
+
+| Tipo | Campos | Qué hace |
+|---|---|---|
+| `app` | `id`, `nombre` | Abre una app instalada en la tele (id de webOS) |
+| `web` | `url`, `nombre`, `icono`, `color` | Abre la web en Chromium a pantalla completa |
+| `proximamente` | `nombre`, `icono`, `color` | Ficha sin acción |
+
+`nombre` puede ser un texto o `{"es": "…", "en": "…"}`.
+
+## Mando
+Flechas para moverse, OK para abrir. Atrás no cierra el inicio. El botón **rojo** muestra un panel de diagnóstico.
+
+## Compilar el IPK
+```bash
+python tools/build_ipk.py      # -> dist/io.github.jpm70.ghosthome_<versión>_all.ipk
+```
+No necesita las herramientas de LG. Se instala con Homebrew Channel o, por SSH como root:
+```sh
+luna-send -i luna://com.webos.appInstallService/dev/install '{"id":"com.ares.defaultName","ipkUrl":"/tmp/ghosthome.ipk","subscribe":true}'
+```
+
+Parámetros de lanzamiento del cargador: `{"base": "https://otra.url/"}` para probar otra copia (`"default"` vuelve a GitHub) y `{"debug": true}` para el panel de diagnóstico.
+
+## Compatibilidad
+Escrito en JavaScript ES5 porque el motor web del sistema en webOS 4.5 es Chrome 53. Probado en una LG UM7100PLB (webOS 4.10.2).
