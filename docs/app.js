@@ -343,6 +343,7 @@
     var n = nombre(it.nombre);
     if (it.tipo === 'app') { lanzaApp(it.id, it.params, n); }
     else if (it.tipo === 'web') { abreWeb(it.url, n); }
+    else if (it.tipo === 'nube') { abreNube(); }
     else if (it.tipo === 'proximamente') { aviso(t('prox')); }
     else if (it.tipo === 'accion') {
       if (it.accion === 'idioma') { st.lang = st.lang === 'es' ? 'en' : 'es'; guarda('gh_lang', st.lang); montaEsqueleto(); st.fila = st.filas.length - 1; st.filas[st.fila].col = 0; marcaFoco(); }
@@ -356,13 +357,39 @@
     }
   }
 
+  /* ---------- Fotos y vídeos (nube.js, se carga al abrirla) ---------- */
+  function nubeActiva() { return !!(window.GhostNube && window.GhostNube.activo()); }
+  function abreNube() {
+    var opciones = {
+      root: root, luna: luna, log: log, lee: lee, guarda: guarda, lang: st.lang,
+      alCerrar: function () { actividad(); marcaFoco(); }
+    };
+    if (window.GhostNube) { window.GhostNube.abre(opciones); return; }
+    function inyecta(js) {
+      var sc = document.createElement('script'); sc.text = js; document.body.appendChild(sc);
+      if (window.GhostNube) { window.GhostNube.abre(opciones); } else { aviso(t('fallo') + ': nube.js'); }
+    }
+    function pide(url, ok, ko) {
+      var x = new XMLHttpRequest();
+      x.open('GET', url, true); x.timeout = 8000;
+      x.onload = function () { if ((x.status >= 200 && x.status < 300) || (x.status === 0 && x.responseText)) { ok(x.responseText); } else { ko(); } };
+      x.onerror = x.ontimeout = ko;
+      x.send();
+    }
+    pide(st.base + 'nube.js?t=' + new Date().getTime(), function (js) { guarda('gh_nube_js', js); inyecta(js); }, function () {
+      var c = lee('gh_nube_js');
+      if (c) { inyecta(c); return; }
+      pide('local/nube.js', inyecta, function () { aviso(t('fallo') + ': nube.js'); });
+    });
+  }
+
   /* ---------- reloj de reposo (salvapantallas) ----------
      Si GhostHome está en pantalla y nadie toca el mando en st.reposo minutos, abre la app Reloj (RelojTablet).
      Atrás en el reloj lo cierra y se vuelve aquí. Viendo otra app (Movistar, YouTube…) no hace nada. */
   var RELOJ = 'io.github.jpm70.reloj';
   function actividad() { st.ultimaAct = new Date().getTime(); }
   function vigilaReposo() {
-    if (!st.tv || !st.reposo || document.webkitHidden || document.hidden) { return; }
+    if (!st.tv || !st.reposo || document.webkitHidden || document.hidden || nubeActiva()) { return; }
     if (new Date().getTime() - st.ultimaAct > st.reposo * 60000) {
       log('reposo ' + st.reposo + ' min: abro el reloj');
       actividad();
@@ -373,6 +400,7 @@
   /* ---------- mando ---------- */
   function tecla(e) {
     actividad();
+    if (nubeActiva()) { return; }
     var k = e.keyCode, f = st.filas[st.fila];
     if (!f) { return; }
     if (k === 37) { if (f.col > 0) { f.col--; } }                                   // izquierda
@@ -434,7 +462,7 @@
     setInterval(pintaHora, 10000);
     setInterval(cargaTiempo, 15 * 60 * 1000);
     /* al volver al lanzador desde otra app, refrescar hora y tiempo */
-    document.addEventListener('webkitvisibilitychange', function () { if (!document.webkitHidden) { pintaHora(); actividad(); } });
+    document.addEventListener('webkitvisibilitychange', function () { if (!document.webkitHidden) { pintaHora(); actividad(); } else if (window.GhostNube) { window.GhostNube.oculta(); } });
   }
 
   window.GhostHome = { start: start, version: VERSION, log: log };

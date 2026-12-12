@@ -44,9 +44,17 @@ Parámetros de lanzamiento del cargador: `{"base": "https://otra.url/"}` para pr
 python tools/build_ipk.py reloj-ipk
 ```
 
+## Fotos y vídeos (tu Google Drive)
+La ficha **Fotos y vídeos** abre [`docs/nube.js`](docs/nube.js): navegas por las carpetas de tu Drive con el mando; las fotos se ven una a una o en **pase de diapositivas** y los vídeos pasan solos al **siguiente** de la carpeta (y recuerdan por dónde ibas). Está protegida con un **PIN** que se crea en la propia tele y se guarda cifrado (SHA-256 con sal) solo allí.
+
+El Drive lo sirve [rclone](https://rclone.org) dentro de la tele, en **solo lectura** (`drive.readonly`), solo en `127.0.0.1` y bajo un secreto aleatorio ([`tools/80_nube`](tools/80_nube)). La autorización de Google es un cliente OAuth propio del dueño de la tele ([privacidad](https://jpm70.github.io/GhostHome/privacidad.html)).
+
+Probado en la tele: AVI, MKV, MP4 y MPG se reproducen y permiten avanzar; FLV arranca pero saltar puede atascarse.
+
 ## Scripts de la tele (root)
 Van en `/var/lib/webosbrew/init.d/` (Homebrew Channel los ejecuta al arrancar); se quitan borrando el fichero.
 - [`tools/60_ghosthome_al_encender`](tools/60_ghosthome_al_encender): abre GhostHome al encender la tele.
+- [`tools/80_nube`](tools/80_nube): sirve el Drive (rclone, solo lectura) a la propia tele para la sección Fotos y vídeos.
 - [`tools/70_boton_movies`](tools/70_boton_movies): el botón **MOVIES** del mando abre GhostHome. Solo lee el mando IR (`/dev/input/event1`), sin inyectar nada en los procesos de la tele.
 
 ## Compatibilidad

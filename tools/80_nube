@@ -1,0 +1,35 @@
+#!/bin/sh
+# Sirve tu Drive (SOLO LECTURA) a la propia tele para la sección de fotos y vídeos de GhostHome.
+# - Solo escucha en 127.0.0.1: ningún otro equipo de la red puede entrar.
+# - Todas las rutas empiezan por un secreto aleatorio (como una contraseña en la URL) que solo lee
+#   GhostHome vía Homebrew: una web abierta en Chromium no puede adivinarlo.
+# Se ejecuta desde /var/lib/webosbrew/init.d (Homebrew Channel, root). Para quitarlo: borrar este fichero.
+RC=/media/ghost/rclone
+CONF=/home/root/.config/rclone/rclone.conf
+DIR=/home/root/.config/ghosthome
+SECRETO=$DIR/nube.secreto
+PLANTILLA=$DIR/lista.tmpl
+LOG=/tmp/rclone-nube.log
+PUERTO=8181
+[ -x "$RC" ] && [ -f "$CONF" ] || exit 0
+umask 077
+mkdir -p "$DIR" && chmod 700 "$DIR"
+if [ ! -s "$SECRETO" ]; then
+  head -c 24 /dev/urandom | od -An -tx1 | tr -d ' \n' > "$SECRETO"; chmod 600 "$SECRETO"
+fi
+# Listado de carpeta en texto (una línea por entrada, separada por tabuladores): tipo, url, tamaño, fecha, mime
+cat > "$PLANTILLA" <<'T'
+{{range .Entries}}{{if .IsDir}}D{{else}}F{{end}}	{{.URL}}	{{.Size}}	{{.ModTime.Unix}}	{{.MimeType}}
+{{end}}
+T
+mkdir /tmp/rclone-nube.lock 2>/dev/null || exit 0   # una sola copia
+(
+  while :; do
+    nice -n 10 "$RC" serve http nube: --config "$CONF" --addr 127.0.0.1:$PUERTO --baseurl "/$(cat "$SECRETO")" \
+      --read-only --template "$PLANTILLA" --dir-cache-time 30m --buffer-size 8M --vfs-read-chunk-size 8M \
+      --log-file "$LOG" --log-level ERROR
+    echo "$(date '+%F %T') rclone se cerró; reinicio en 15 s" >> "$LOG"
+    sleep 15
+  done
+) </dev/null >/dev/null 2>&1 &
+exit 0

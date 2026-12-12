@@ -1,5 +1,5 @@
 {
-  "_info": "Lista de GhostHome. Tipos: app (app nativa o entrada HDMI de la tele, por id; com.webos.app.hdmiN), web (se abre en Chromium a pantalla completa), proximamente (ficha sin acción). Cambia este fichero en GitHub y el lanzador se actualiza solo.",
+  "_info": "Lista de GhostHome. Tipos: app (app nativa o entrada HDMI de la tele, por id; com.webos.app.hdmiN), web (se abre en Chromium a pantalla completa), proximamente (ficha sin acción). Cambia este fichero en GitHub y el lanzador se actualiza solo; nube (sección Fotos y vídeos de tu Drive, con PIN).",
   "secciones": [
     {
       "id": "tele",
@@ -78,6 +78,15 @@
         "en": "Our stuff"
       },
       "items": [
+        {
+          "tipo": "nube",
+          "nombre": {
+            "es": "Fotos y vídeos",
+            "en": "Photos & videos"
+          },
+          "icono": "img/nube.svg",
+          "color": "#b45309"
+        },
         {
           "tipo": "web",
           "url": "https://jpm70.github.io/GhostTV/",
