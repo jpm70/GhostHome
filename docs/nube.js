@@ -9,6 +9,8 @@
 
   var PUERTO = 8181;
   var FICH_SECRETO = '/home/root/.config/ghosthome/nube.secreto';
+  var FICH_CARATULAS = '/home/root/.config/ghosthome/caratulas.json';   // índice que crea tools/caratulas.js (TMDB)
+  var IMG_TMDB = 'https://image.tmdb.org/t/p/w185';
   var SEG_PASE = 6;                  // segundos por foto en el pase de diapositivas
   var MIN_BLOQUEO = 15;              // minutos sin tocar nada en el explorador -> vuelve a pedir el PIN
   var EXT_VIDEO = /\.(avi|mkv|mp4|m4v|mov|wmv|flv|mpe?g|ts|m2ts|mts|vob|webm|3gp|divx|xvid|ogm|rm|rmvb|asf)$/i;
@@ -20,7 +22,7 @@
       repite: 'Repite el PIN', entra: 'Introduce el PIN', noCoinciden: 'No coinciden. Vuelve a empezar.',
       mal: 'PIN incorrecto', espera: 'Demasiados intentos. Espera ', seg: ' s', corto: 'Mínimo 4 cifras',
       cargando: 'Cargando…', vacia: 'Esta carpeta no tiene fotos, vídeos ni carpetas.', otros: ' archivos que no son fotos ni vídeos',
-      pase: 'Pase de diapositivas', fotos: 'fotos', todo: 'Ver todos los vídeos', videos: 'vídeos', cambiaPin: 'Cambiar PIN',
+      pase: 'Pase de diapositivas', fotos: 'fotos', todo: 'Ver todos los vídeos', videos: 'vídeos', cambiaPin: 'Cambiar PIN', parte: 'Parte', tmdb: 'Carátulas: TMDB (sin aval de TMDB)',
       sinServicio: 'No encuentro el servicio de Drive en la tele (rclone). ', reintenta: 'OK para reintentar · Atrás para salir',
       errorLista: 'No se pudo leer la carpeta', soloTV: 'Esta sección solo funciona en la tele',
       siguiente: 'Siguiente', enS: ' en ', ahora: 'OK: ahora · Atrás: volver', noVideo: 'La tele no puede reproducir este vídeo',
@@ -34,7 +36,7 @@
       repite: 'Repeat the PIN', entra: 'Enter the PIN', noCoinciden: 'They do not match. Start again.',
       mal: 'Wrong PIN', espera: 'Too many attempts. Wait ', seg: ' s', corto: 'At least 4 digits',
       cargando: 'Loading…', vacia: 'This folder has no photos, videos or folders.', otros: ' files that are not photos or videos',
-      pase: 'Slideshow', fotos: 'photos', todo: 'Play all videos', videos: 'videos', cambiaPin: 'Change PIN',
+      pase: 'Slideshow', fotos: 'photos', todo: 'Play all videos', videos: 'videos', cambiaPin: 'Change PIN', parte: 'Part', tmdb: 'Posters: TMDB (not endorsed by TMDB)',
       sinServicio: 'Drive service not found on the TV (rclone). ', reintenta: 'OK to retry · Back to leave',
       errorLista: 'Could not read the folder', soloTV: 'This section only works on the TV',
       siguiente: 'Next', enS: ' in ', ahora: 'OK: now · Back: return', noVideo: 'The TV cannot play this video',
@@ -125,6 +127,15 @@
     '#nube .nb-nom{font-size:23px;line-height:28px;height:56px;overflow:hidden;word-wrap:break-word}',
     '#nube .nb-meta{font-size:18px;color:#8e89a6;margin-top:4px}',
     '#nube .nb-item.foco{transform:scale(1.08);background:rgba(255,255,255,.16);box-shadow:0 0 0 5px #f8c537}',
+    /* modo carátulas (películas y series) */
+    '#nube .nb-item.cartel{padding:0;background:rgba(255,255,255,.04);overflow:visible}',
+    '#nube .nb-item.cartel img{display:block;width:200px;height:300px;border-radius:12px;background:#1d1735}',
+    '#nube .nb-item.cartel svg{width:96px;height:96px;margin:96px auto 0}',
+    '#nube .nb-item.cartel .nb-sinimg{height:300px;border-radius:12px;background:rgba(255,255,255,.07)}',
+    '#nube .nb-item.cartel .nb-nom{font-size:19px;line-height:23px;height:46px;margin-top:8px;padding:0 4px}',
+    '#nube .nb-item.cartel .nb-meta{font-size:16px;margin-top:0}',
+    '#nube .nb-item.cartel.foco{transform:scale(1.07);background:transparent;box-shadow:none}',
+    '#nube .nb-item.cartel.foco img,#nube .nb-item.cartel.foco .nb-sinimg{box-shadow:0 0 0 5px #f8c537}',
     '#nube .nb-msg{position:absolute;left:0;right:0;top:460px;text-align:center;font-size:32px;color:#c9c4de;padding:0 160px}',
     '#nube .nb-pie{position:absolute;left:80px;bottom:18px;font-size:20px;color:#6f6a88}',
     /* PIN */
@@ -334,8 +345,45 @@
 
   /* ---------- explorador ---------- */
   var COLS = 6, ANCHO = 270, ALTO = 226, HUECO = 28;
+  var REJILLA = { normal: [6, 270, 226, 28], cartel: [8, 200, 372, 24] };
+  function ponRejilla(modo) { var r = REJILLA[modo]; COLS = r[0]; ANCHO = r[1]; ALTO = r[2]; HUECO = r[3]; }
+
+  /* ---------- carátulas ---------- */
+  var carat = null, caratHora = 0, caratPidiendo = false;
+  function clave(ruta, it) {
+    var p = [], i;
+    for (i = 0; i < ruta.length; i++) { p.push(ruta[i].nombre); }
+    p.push(it.nombre);
+    return p.join('/');
+  }
+  function caratulaDe(ruta, it) {
+    if (!carat || (it.tipo !== 'video' && it.tipo !== 'carpeta')) { return null; }
+    var c = carat[clave(ruta, it)];
+    return c && c.p ? c : null;
+  }
+  // Carga (o refresca cada 10 min) el índice. Al llegar, repinta la carpeta abierta.
+  function cargaCaratulas() {
+    if (caratPidiendo || (carat && ahoraMs() - caratHora < 600000)) { return; }
+    var fin = function (txt) {
+      caratPidiendo = false;
+      try { carat = JSON.parse(txt); caratHora = ahoraMs(); } catch (e) { return; }
+      if (pantalla === 'lista' && !ex.error) { abreCarpeta(ex.ruta); }
+    };
+    var prueba = /[?&]caratulas=([^&]+)/.exec(location.search);
+    caratPidiendo = true;
+    if (prueba) {
+      var x = new XMLHttpRequest(); x.open('GET', decodeURIComponent(prueba[1]), true);
+      x.onload = function () { fin(x.responseText); }; x.onerror = function () { caratPidiendo = false; }; x.send();
+    } else if (window.PalmServiceBridge) {
+      api.luna('luna://org.webosbrew.hbchannel.service/exec', { command: 'cat ' + FICH_CARATULAS }, function (r) {
+        if (r && r.stdoutString) { fin(r.stdoutString); } else { caratPidiendo = false; }
+      });
+    } else { caratPidiendo = false; }
+  }
+  function parteDe(nombre) { var m = /\b(?:parte|part|cd|disco)[\s._-]*(\d+)/i.exec(nombre); return m ? m[1] : ''; }
   function abreCarpeta(ruta) {
     pantalla = 'lista'; ex.ruta = ruta; ultimoToque = ahoraMs();
+    cargaCaratulas();
     var nombres = [t('titulo')], i;
     for (i = 0; i < ruta.length; i++) { nombres.push(ruta[i].nombre); }
     caja.innerHTML = '<div class="nb-cab"><div class="nb-tit">' + esc(ruta.length ? ruta[ruta.length - 1].nombre : t('titulo')) + '</div>' +
@@ -363,23 +411,42 @@
     ex.items = items; ex.otros = r.otros;
     var foco = lee('gh_nube_foco_' + rutaUrl(ruta).slice(base.length));
     ex.foco = Math.min(parseInt(foco, 10) || 0, Math.max(0, items.length - 1));
-    var h = '', it, x, y, meta;
+    var h = '', it, x, y, meta, cs = [], conCartel = 0, candidatos = 0;
+    for (i = 0; i < items.length; i++) {
+      cs.push(caratulaDe(ruta, items[i]));
+      if (items[i].tipo === 'video' || items[i].tipo === 'carpeta') { candidatos++; if (cs[i]) { conCartel++; } }
+    }
+    ex.cartel = conCartel > 0 && conCartel >= candidatos * 0.4;      // carpeta de películas/series: rejilla de carátulas
+    ponRejilla(ex.cartel ? 'cartel' : 'normal');
     for (i = 0; i < items.length; i++) {
       it = items[i]; x = (i % COLS) * (ANCHO + HUECO) + 14; y = Math.floor(i / COLS) * (ALTO + HUECO) + 14;
+      if (ex.cartel) {
+        var c = cs[i], parte = it.tipo === 'video' ? parteDe(it.nombre) : '';
+        var nomC = c ? c.t : (it.tipo === 'carpeta' || it.meta !== undefined ? it.nombre : it.nombre.replace(/\.[^.]+$/, ''));
+        var metaC = it.meta !== undefined ? it.meta : (c ? [c.a, parte ? t('parte') + ' ' + parte : ''].filter(Boolean).join(' · ') : (it.tipo === 'carpeta' ? '' : tamano(it.tam)));
+        h += '<div class="nb-item cartel" data-i="' + i + '" style="left:' + x + 'px;top:' + y + 'px">' +
+          (c ? '<img alt="" src="' + IMG_TMDB + c.p + '">' : '<div class="nb-sinimg">' + ICO[it.tipo] + '</div>') +
+          '<div class="nb-nom">' + esc(nomC) + '</div><div class="nb-meta">' + esc(metaC) + '</div></div>';
+        continue;
+      }
       meta = it.meta !== undefined ? it.meta : (it.tipo === 'carpeta' ? '' : (it.nombre.split('.').pop().toUpperCase() + ' · ' + tamano(it.tam)));
       h += '<div class="nb-item" data-i="' + i + '" style="left:' + x + 'px;top:' + y + 'px">' + ICO[it.tipo] +
         '<div class="nb-nom">' + esc(it.tipo === 'carpeta' || it.meta !== undefined ? it.nombre : it.nombre.replace(/\.[^.]+$/, '')) + '</div>' +
         '<div class="nb-meta">' + esc(meta) + '</div></div>';
     }
     $('.nb-pista').innerHTML = h;
+    var imgs = caja.querySelectorAll('.nb-item.cartel img');            // si una carátula no carga, icono en su lugar
+    for (i = 0; i < imgs.length; i++) {
+      imgs[i].onerror = function () { var d = document.createElement('div'); d.className = 'nb-sinimg'; d.innerHTML = ICO.video; this.parentNode.replaceChild(d, this); };
+    }
     $('.nb-pista').style.height = (Math.ceil(items.length / COLS) * (ALTO + HUECO) + 40) + 'px';
     $('.nb-msg').innerHTML = items.length ? '' : esc(t('vacia'));
-    $('.nb-pie').innerHTML = esc((r.otros ? r.otros + t('otros') + ' · ' : '') + 'OK abrir · Atrás volver');
+    $('.nb-pie').innerHTML = esc((r.otros ? r.otros + t('otros') + ' · ' : '') + 'OK abrir · Atrás volver' + (ex.cartel ? ' · ' + t('tmdb') : ''));
     marcaFoco();
   }
   function marcaFoco() {
     var els = caja.querySelectorAll('.nb-item'), i;
-    for (i = 0; i < els.length; i++) { els[i].className = 'nb-item' + (i === ex.foco ? ' foco' : ''); }
+    for (i = 0; i < els.length; i++) { els[i].className = 'nb-item' + (ex.cartel ? ' cartel' : '') + (i === ex.foco ? ' foco' : ''); }
     var grid = $('.nb-grid'), fila = Math.floor(ex.foco / COLS), alto = ALTO + HUECO, caben = Math.floor(grid.clientHeight / alto);
     var primera = Math.round(grid.scrollTop / alto);
     if (fila < primera) { primera = fila; } else if (fila >= primera + caben) { primera = fila - caben + 1; }

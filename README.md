@@ -51,10 +51,21 @@ El Drive lo sirve [rclone](https://rclone.org) dentro de la tele, en **solo lect
 
 Probado en la tele: AVI, MKV, MP4 y MPG se reproducen y permiten avanzar; FLV arranca pero saltar puede atascarse.
 
+### Carátulas de películas y series
+En la carpeta `MULTIMEDIA` del Drive, las películas, series, sagas y filmografías salen con su **carátula** de [TMDB](https://www.themoviedb.org) en vez del icono:
+- [`tools/caratulas.js`](tools/caratulas.js) corre **en la tele** (node) al encender y cada 6 horas ([`tools/85_caratulas`](tools/85_caratulas)). Lista `MULTIMEDIA` con rclone, limpia el nombre de cada fichero o carpeta (quita año, «Parte 2», «Dual», calidad…) y lo busca en TMDB en español. **Solo busca lo nuevo**: lo añadido al Drive aparece solo, sin tocar nada.
+- Guarda un índice pequeño (`caratulas.json`: ruta → título, año y carátula). Las imágenes **no se descargan**: la tele las pide a `image.tmdb.org` al abrir la carpeta.
+- Criterio: en las carpetas de **series** la carátula va en la carpeta de la serie (no en cada capítulo); en **sagas**, la colección; en **filmografías**, la foto de la persona. `CONCIERTOS` se queda con iconos.
+- El token de lectura de TMDB vive **solo en la tele** (`/home/root/.config/ghosthome/tmdb.token`, permisos 600). Nunca en este repo ni en el Drive.
+- **Correcciones:** si TMDB se equivoca, se fija a mano en `/home/root/.config/ghosthome/caratulas_fijas.json` (`{"MULTIMEDIA/CINE/x.avi": {"k":"m","i":1234}}`, o `null` para dejarla sin carátula). [`tools/revision_caratulas.py`](tools/revision_caratulas.py) genera una página para revisarlas todas de un vistazo.
+
+Este producto usa la API de TMDB, pero no está avalado ni certificado por TMDB.
+
 ## Scripts de la tele (root)
 Van en `/var/lib/webosbrew/init.d/` (Homebrew Channel los ejecuta al arrancar); se quitan borrando el fichero.
 - [`tools/60_ghosthome_al_encender`](tools/60_ghosthome_al_encender): abre GhostHome al encender la tele.
 - [`tools/80_nube`](tools/80_nube): sirve el Drive (rclone, solo lectura) a la propia tele para la sección Fotos y vídeos.
+- [`tools/85_caratulas`](tools/85_caratulas): busca en TMDB las carátulas de lo nuevo de `MULTIMEDIA` (al encender y cada 6 horas); el script va en `/media/ghost/caratulas.js`.
 - [`tools/70_boton_movies`](tools/70_boton_movies): el botón **MOVIES** del mando abre GhostHome. Solo lee el mando IR (`/dev/input/event1`), sin inyectar nada en los procesos de la tele.
 
 ## Compatibilidad

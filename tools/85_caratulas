@@ -1,0 +1,15 @@
+#!/bin/sh
+# GhostHome · busca carátulas de MULTIMEDIA en TMDB (node + rclone). Al arrancar y cada 6 horas.
+# Índice: /home/root/.config/ghosthome/caratulas.json · registro: /tmp/caratulas.log
+# Correcciones a mano: /home/root/.config/ghosthome/caratulas_fijas.json
+LOCK=/tmp/caratulas.lock
+mkdir "$LOCK" 2>/dev/null || exit 0
+(
+  sleep 90                                   # deja arrancar la tele y la red
+  while true; do
+    [ -s /home/root/.config/ghosthome/tmdb.token ] && \
+      nice -n 15 node /media/ghost/caratulas.js >> /tmp/caratulas.log 2>&1
+    tail -n 200 /tmp/caratulas.log > /tmp/caratulas.log.t && mv /tmp/caratulas.log.t /tmp/caratulas.log
+    sleep 21600
+  done
+) </dev/null >/dev/null 2>&1 &
