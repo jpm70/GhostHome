@@ -51,6 +51,9 @@ El Drive lo sirve [rclone](https://rclone.org) dentro de la tele, en **solo lect
 
 Probado en la tele: AVI, MKV, MP4 y MPG se reproducen y permiten avanzar; FLV arranca pero saltar puede atascarse.
 
+### Miniaturas de fotos y vídeos
+En el resto del Drive, cada foto y vídeo lleva su **miniatura** en vez del icono. Las genera el propio Google Drive: [`tools/miniaturas.js`](tools/miniaturas.js) corre en la tele cuando abres una carpeta y pide a la API de Drive la lista de enlaces con el **mismo permiso de solo lectura** de rclone (su cliente y su token; si caduca, lo renueva en `/tmp`, sin tocar `rclone.conf`). Los enlaces caducan en unas horas, así que se guardan 45 minutos en `/tmp/miniaturas`. Para no agotar la memoria de la tele solo se cargan las filas que están a la vista.
+
 ### Carátulas de películas y series
 En la carpeta `MULTIMEDIA` del Drive, las películas, series, sagas y filmografías salen con su **carátula** de [TMDB](https://www.themoviedb.org) en vez del icono:
 - [`tools/caratulas.js`](tools/caratulas.js) corre **en la tele** (node) al encender y cada 6 horas ([`tools/85_caratulas`](tools/85_caratulas)). Lista `MULTIMEDIA` con rclone, limpia el nombre de cada fichero o carpeta (quita año, «Parte 2», «Dual», calidad…) y lo busca en TMDB en español. **Solo busca lo nuevo**: lo añadido al Drive aparece solo, sin tocar nada.

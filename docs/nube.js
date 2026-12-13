@@ -136,6 +136,9 @@
     '#nube .nb-item.cartel .nb-meta{font-size:16px;margin-top:0}',
     '#nube .nb-item.cartel.foco{transform:scale(1.07);background:transparent;box-shadow:none}',
     '#nube .nb-item.cartel.foco img,#nube .nb-item.cartel.foco .nb-sinimg{box-shadow:0 0 0 5px #f8c537}',
+    /* miniaturas de Drive (fotos y vídeos) */
+    '#nube .nb-item .nb-min{display:block;width:242px;height:122px;object-fit:cover;border-radius:10px;margin:-8px auto 8px;background:#000}',
+    '#nube .nb-item .nb-sinimg .nb-min{width:200px;height:300px;margin:0;border-radius:12px}',
     '#nube .nb-msg{position:absolute;left:0;right:0;top:460px;text-align:center;font-size:32px;color:#c9c4de;padding:0 160px}',
     '#nube .nb-pie{position:absolute;left:80px;bottom:18px;font-size:20px;color:#6f6a88}',
     /* PIN */
@@ -380,6 +383,57 @@
       });
     } else { caratPidiendo = false; }
   }
+  /* ---------- miniaturas de Drive ---------- */
+  // tools/miniaturas.js (en la tele) da {nombre: enlace} de la carpeta; solo se cargan las filas a la vista
+  var minis = null;
+  function pideMinis(ruta) {
+    minis = null;
+    var p = [], i;
+    for (i = 0; i < ruta.length; i++) { p.push(ruta[i].nombre); }
+    var fin = function (txt) {
+      if (pantalla !== 'lista' || ex.ruta !== ruta) { return; }
+      try { minis = JSON.parse(txt); } catch (e) { return; }
+      if (minis._error) { log('miniaturas: ' + minis._error); minis = null; return; }
+      ponMinis();
+    };
+    var prueba = /[?&]miniaturas=([^&]+)/.exec(location.search);
+    if (prueba) {
+      var x = new XMLHttpRequest(); x.open('GET', decodeURIComponent(prueba[1]), true);
+      x.onload = function () { fin(x.responseText); }; x.send();
+    } else if (window.PalmServiceBridge) {
+      api.luna('luna://org.webosbrew.hbchannel.service/exec',
+        { command: "node /media/ghost/miniaturas.js '" + p.join('/').replace(/'/g, "'\\''") + "'" },
+        function (r) { if (r && r.stdoutString) { fin(r.stdoutString); } });
+    }
+  }
+  function ponMinis() {
+    var els = caja.querySelectorAll('.nb-item'), i, it, url, hueco, svg;
+    for (i = 0; i < els.length; i++) {
+      it = ex.items[i];
+      if (!it || (it.tipo !== 'foto' && it.tipo !== 'video') || !(url = minis[it.nombre])) { continue; }
+      hueco = ex.cartel ? els[i].querySelector('.nb-sinimg') : els[i];
+      if (!hueco) { continue; }                                         // ya tiene carátula de TMDB
+      svg = hueco.querySelector('svg');
+      var img = document.createElement('img');
+      img.className = 'nb-min'; img.alt = '';
+      img.onerror = (function (im, sv) { return function () { if (im.parentNode) { im.parentNode.removeChild(im); } if (sv) { sv.style.display = ''; } }; })(img, svg);
+      if (svg) { svg.style.display = 'none'; hueco.insertBefore(img, svg); } else { hueco.insertBefore(img, hueco.firstChild); }
+      els[i].__min = url; els[i].__img = img;
+    }
+    minisVisibles();
+  }
+  function minisVisibles() {
+    if (!minis) { return; }
+    var grid = $('.nb-grid'); if (!grid) { return; }
+    var alto = ALTO + HUECO, primera = Math.floor(grid.scrollTop / alto), caben = Math.ceil(grid.clientHeight / alto);
+    var els = caja.querySelectorAll('.nb-item'), i, fila, e;
+    for (i = 0; i < els.length; i++) {
+      e = els[i]; if (!e.__img) { continue; }
+      fila = Math.floor(i / COLS);
+      if (fila >= primera - 1 && fila <= primera + caben) { if (!e.__img.getAttribute('src')) { e.__img.src = e.__min; } }
+      else if ((fila < primera - 4 || fila > primera + caben + 4) && e.__img.getAttribute('src')) { e.__img.removeAttribute('src'); }
+    }
+  }
   function parteDe(nombre) { var m = /\b(?:parte|part|cd|disco)[\s._-]*(\d+)/i.exec(nombre); return m ? m[1] : ''; }
   function abreCarpeta(ruta) {
     pantalla = 'lista'; ex.ruta = ruta; ultimoToque = ahoraMs();
@@ -440,6 +494,7 @@
       imgs[i].onerror = function () { var d = document.createElement('div'); d.className = 'nb-sinimg'; d.innerHTML = ICO.video; this.parentNode.replaceChild(d, this); };
     }
     $('.nb-pista').style.height = (Math.ceil(items.length / COLS) * (ALTO + HUECO) + 40) + 'px';
+    if (nf + nv) { pideMinis(ruta); } else { minis = null; }
     $('.nb-msg').innerHTML = items.length ? '' : esc(t('vacia'));
     $('.nb-pie').innerHTML = esc((r.otros ? r.otros + t('otros') + ' · ' : '') + 'OK abrir · Atrás volver' + (ex.cartel ? ' · ' + t('tmdb') : ''));
     marcaFoco();
@@ -451,6 +506,7 @@
     var primera = Math.round(grid.scrollTop / alto);
     if (fila < primera) { primera = fila; } else if (fila >= primera + caben) { primera = fila - caben + 1; }
     grid.scrollTop = primera * alto;
+    minisVisibles();
     guarda('gh_nube_foco_' + rutaUrl(ex.ruta).slice(base.length), String(ex.foco));
   }
   function abreItem(it) {
