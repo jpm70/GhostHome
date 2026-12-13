@@ -14,7 +14,7 @@ var RCLONE = '/media/ghost/rclone', CONF = '/home/root/.config/rclone/rclone.con
 var RAIZ = process.argv[2] || 'MULTIMEDIA';
 var INDICE = DIR + '/caratulas.json', FIJAS = DIR + '/caratulas_fijas.json';
 var REINTENTO_MS = 30 * 24 * 3600 * 1000;
-var VERSION = 2;                                                   // si mejora la búsqueda, se sube y se repasa todo lo no corregido a mano
+var VERSION = 3;                                                   // si mejora la búsqueda, se sube y se repasa todo lo no corregido a mano
 var VIDEO = /\.(mp4|m4v|mkv|avi|mov|mpe?g|wmv|flv|webm|ts|m2ts|rmvb|rm|3gp|vob|divx|xvid|ogv)$/i;
 
 function log(m) { console.log(new Date().toISOString().slice(0, 19) + ' ' + m); }
@@ -42,7 +42,8 @@ function tareas(lista) {
     if (!VIDEO.test(e.Name)) { return; }
     if (/SERIE/.test(cat)) { return; }                                // capítulos: usan la carátula de su serie
     if (prof > 3) { return; }
-    out.push({ ruta: ruta, tipo: 'm', nombre: e.Name });
+    if (/\b\d{1,2}x\d{2}\b|\bS\d{1,2}E\d{1,3}\b/i.test(e.Name)) { return; }  // capítulo suelto: vale la carátula de su carpeta
+    out.push({ ruta: ruta, tipo: 'm', nombre: e.Name, carpeta: prof === 3 ? partes[1] : '' });
   });
   return out;
 }
@@ -50,7 +51,8 @@ function tareas(lista) {
 // ---------- limpiar el nombre del fichero ----------
 var BASURA = /\b(720p|1080p|2160p|4k|hd|sd|x264|x265|h264|hevc|aac|ac3|dvdrip|brrip|bdrip|webrip|web-dl|hdtv|xvid|divx|dual|vose?|v\s?ext|castellano|espa[ñn]ol|latino|subtitulad[oa]s?|subs?|sin censura|completa?|remastered|extended|version extendida|ed\s+coleccionista|nueva edicion)\b/gi;
 function pule(s) {
-  return s.replace(/[\[(][^\])]*[\])]?/g, ' ')                        // (Dual-Esp-Ing) [SiRaDuDe] (1984) …
+  return s.replace(/([a-záéíóúñ])([A-Z])/g, '$1 $2').replace(/([a-zA-Z]{3,})(\d)/g, '$1 $2').replace(/(\d)-(\d)/g, '$1 $2')
+    .replace(/[\[(][^\])]*[\])]?/g, ' ')                        // (Dual-Esp-Ing) [SiRaDuDe] (1984) …
     .replace(/[._]+/g, ' ')
     .replace(/\b(?:19[2-9]|20[0-4])\d\b/g, ' ')
     .replace(/\b(parte|part|cd|disco|dvd)\s*\d+\b/gi, ' ')
@@ -76,9 +78,12 @@ function limpia(nombre) {
 // ---------- parecido entre lo buscado y lo encontrado ----------
 var VACIAS = ' el la los las lo de del y e a al en un una unos unas the of and o u por con para que se su sus le les des du der die das and a an ';
 var SIN_TILDE = { 'á': 'a', 'à': 'a', 'ä': 'a', 'â': 'a', 'é': 'e', 'è': 'e', 'ë': 'e', 'ê': 'e', 'í': 'i', 'ì': 'i', 'ï': 'i', 'î': 'i', 'ó': 'o', 'ò': 'o', 'ö': 'o', 'ô': 'o', 'ú': 'u', 'ù': 'u', 'ü': 'u', 'û': 'u', 'ñ': 'n', 'ç': 'c' };
+var ROMANOS = { ii: '2', iii: '3', iv: '4', v: '5', vi: '6', vii: '7', viii: '8', ix: '9', x: '10' };
 function significativas(s) {
   return (s || '').toLowerCase().replace(/[áàäâéèëêíìïîóòöôúùüûñç]/g, function (c) { return SIN_TILDE[c]; })
+    .replace(/([a-z0-9])['’-]([a-z0-9])/g, '$1$2')                       // Spider-Man = Spiderman, D'Artacan = Dartacan
     .replace(/[^a-z0-9]+/g, ' ').trim().split(' ')
+    .map(function (w) { return ROMANOS[w] || w; })
     .filter(function (w) { return w && VACIAS.indexOf(' ' + w + ' ') < 0; });
 }
 function parecido(buscado, x) {
@@ -145,7 +150,16 @@ function busca(tarea, cb) {
   var c = limpia(tarea.nombre), intentos = [], vistos = {};
   var mete = function (tipo, txt, anyo) { var k = tipo + '|' + txt + '|' + anyo; if (txt && !vistos[k]) { vistos[k] = 1; intentos.push([tipo, txt, anyo]); } };
   var conAnyo = c.anyo && (tarea.tipo === 'm' || tarea.tipo === 't');
-  [c.titulo].concat(c.trozos).forEach(function (txt) {
+  var extra = [];
+  if (tarea.carpeta) {                                                // «X-Men 10 Logan» en SAGAS/X-Men → «Logan»
+    var fuera = significativas(tarea.carpeta), resto = c.titulo.split(' ').filter(function (w) {
+      var n = significativas(w); return n.length && fuera.indexOf(n[0]) < 0;
+    }).join(' ').replace(/^[\s\d,.;:-]+/, '').trim();
+    if (resto && resto !== c.titulo && significativas(resto).some(function (w) { return !/^\d+$/.test(w); })) { extra.push(resto); }
+  }
+  var sinNum = c.titulo.replace(/\s+\d{1,2}$/, '');                 // «Spiderman 1» → «Spiderman»
+  if (sinNum !== c.titulo) { extra.push(sinNum); }
+  [c.titulo].concat(c.trozos, extra).forEach(function (txt) {
     if (conAnyo) { mete(tarea.tipo, txt, c.anyo); }
     mete(tarea.tipo, txt, null);
   });
