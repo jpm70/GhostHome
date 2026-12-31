@@ -51,6 +51,10 @@ El Drive lo sirve [rclone](https://rclone.org) dentro de la tele, en **solo lect
 
 Probado en la tele: AVI, MKV, MP4 y MPG se reproducen y permiten avanzar; FLV arranca pero saltar puede atascarse.
 
+### GIF y WebP animados, y vídeos cortos en bucle
+- **GIF y WebP animados** (de 300 KB a 60 MB): el motor web de la tele (Chrome 53) se satura con un `<img>` animado grande. Los reproduce la propia aplicación: separa el fichero en fotogramas, descomprime cada uno una sola vez (`createImageBitmap`) y los pinta en un `canvas`. Medido en una UM7100: 1080×608 a 20 fotogramas por segundo va a su velocidad; 1280×720 con 40 MB o 4K siguen siendo demasiado y van más lentos.
+- **Vídeos de hasta un minuto**: se repiten en bucle; ◀ ▶ pasan al anterior o al siguiente. En «Ver todos los vídeos» se ven una vez. Es la mejor opción para animaciones nuevas: un MP4 (H.264) lo descomprime el chip de la tele.
+
 ### Miniaturas de fotos y vídeos
 En el resto del Drive, cada foto y vídeo lleva su **miniatura** en vez del icono. Las genera el propio Google Drive: [`tools/miniaturas.js`](tools/miniaturas.js) corre en la tele cuando abres una carpeta y pide a la API de Drive la lista de enlaces con el **mismo permiso de solo lectura** de rclone (su cliente y su token; si caduca, lo renueva en `/tmp`, sin tocar `rclone.conf`). Los enlaces caducan en unas horas, así que se guardan 45 minutos en `/tmp/miniaturas`. Para no agotar la memoria de la tele solo se cargan las filas que están a la vista.
 

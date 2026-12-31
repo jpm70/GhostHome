@@ -12,6 +12,9 @@
   var FICH_CARATULAS = '/home/root/.config/ghosthome/caratulas.json';   // índice que crea tools/caratulas.js (TMDB)
   var IMG_TMDB = 'https://image.tmdb.org/t/p/w185';
   var SEG_PASE = 6;                  // segundos por foto en el pase de diapositivas
+  var MIN_ANIMADO = 300e3, MAX_ANIMADO = 60e6;   // GIF y WebP entre estos tamaños los reproduce la app (los pequeños van bien en <img>)
+  var MAX_PRECARGA = 12e6;
+  var SEG_BUCLE = 60;                // los vídeos de hasta un minuto se repiten en bucle
   var MIN_BLOQUEO = 15;              // minutos sin tocar nada en el explorador -> vuelve a pedir el PIN
   var EXT_VIDEO = /\.(avi|mkv|mp4|m4v|mov|wmv|flv|mpe?g|ts|m2ts|mts|vob|webm|3gp|divx|xvid|ogm|rm|rmvb|asf)$/i;
   var EXT_FOTO = /\.(jpe?g|png|gif|webp|bmp)$/i;
@@ -29,6 +32,7 @@
       noFoto: 'No se pudo abrir esta foto', okSig: 'OK: siguiente · Atrás: volver', continuar: 'Continuar desde ',
       principio: 'Desde el principio', paseOn: 'Pase de diapositivas', paseOff: 'Pase en pausa',
       ayudaVideo: 'OK pausa · ◀ −10 s · ▶ +30 s · ▲ +5 min · ▼ −5 min · Atrás salir',
+      ayudaBucle: 'OK pausa · ◀ ▶ vídeo anterior o siguiente · Atrás salir',
       ayudaFoto: '◀ ▶ fotos · OK pase de diapositivas · Atrás volver', bloqueado: 'Fotos y vídeos bloqueado'
     },
     en: {
@@ -43,6 +47,7 @@
       noFoto: 'Could not open this photo', okSig: 'OK: next · Back: return', continuar: 'Resume from ',
       principio: 'From the beginning', paseOn: 'Slideshow', paseOff: 'Slideshow paused',
       ayudaVideo: 'OK pause · ◀ −10 s · ▶ +30 s · ▲ +5 min · ▼ −5 min · Back exit',
+      ayudaBucle: 'OK pause · ◀ ▶ previous or next video · Back exit',
       ayudaFoto: '◀ ▶ photos · OK slideshow · Back return', bloqueado: 'Photos & videos locked'
     }
   };
@@ -54,8 +59,8 @@
   var cacheListas = {};
   var ex = { ruta: [], items: [], foco: 0, otros: 0 };
   var pin = { modo: 'entra', txt: '', primero: '', foco: 4, fallos: 0, hasta: 0 };
-  var foto = { lista: [], i: 0, pase: false, timer: null, info: null };
-  var vid = { lista: [], i: 0, el: null, guarda: null, barra: null, sig: null, pregunta: null };
+  var foto = { lista: [], i: 0, pase: false, timer: null, info: null, anim: null };
+  var vid = { lista: [], i: 0, todo: false, el: null, guarda: null, barra: null, sig: null, pregunta: null };
 
   function t(k) { return (T[lang] || T.es)[k]; }
   function $(sel, el) { return (el || caja).querySelector(sel); }
@@ -154,6 +159,7 @@
     '#nube .nb-visor{position:absolute;left:0;top:0;width:1920px;height:1080px;background:#000}',
     /* la foto siempre ocupa toda la pantalla que puede sin deformarse (object-fit: contain), aunque sea pequeña */
     '#nube .nb-visor img{position:absolute;left:0;top:0;width:1920px;height:1080px;object-fit:contain;transition:opacity .5s}',
+    '#nube .nb-visor canvas{position:absolute;left:0;top:0;width:1920px;height:1080px;object-fit:contain}',
     '#nube .nb-visor img.r90,#nube .nb-visor img.r270{left:420px;top:-420px;width:1080px;height:1920px}',
     '#nube .nb-visor img.r90{transform:rotate(90deg);-webkit-transform:rotate(90deg)}',
     '#nube .nb-visor img.r180{transform:rotate(180deg);-webkit-transform:rotate(180deg)}',
@@ -257,6 +263,163 @@
     x.send();
   }
 
+  /* ---------- GIF y WebP animados: los reproduce la app, no el <img> ----------
+   * El motor de la tele (Chrome 53) descarta los fotogramas de un animado grande y los vuelve a descomprimir
+   * una y otra vez. Aquí se separa el fichero en fotogramas sueltos, cada uno se descomprime una sola vez
+   * (createImageBitmap, fuera del hilo principal) con unos cuantos por adelantado, y se pintan en un canvas. */
+  var Animado = (function () {
+    var ADELANTO = 6, MEMORIA = 40e6;         // fotogramas por adelantado: como mucho 6 o unos 40 MB
+    var pre = null;                            // siguiente animado, ya descargado o en camino
+    function cuatro(b, o) { return String.fromCharCode(b[o], b[o + 1], b[o + 2], b[o + 3]); }
+    function u16(b, o) { return b[o] | (b[o + 1] << 8); }
+    function u24(b, o) { return b[o] | (b[o + 1] << 8) | (b[o + 2] << 16); }
+    function u32(b, o) { return (b[o] | (b[o + 1] << 8) | (b[o + 2] << 16) | (b[o + 3] << 24)) >>> 0; }
+    function pon32(b, o, v) { b[o] = v & 255; b[o + 1] = (v >>> 8) & 255; b[o + 2] = (v >>> 16) & 255; b[o + 3] = (v >>> 24) & 255; }
+    function texto(b, o, s) { for (var i = 0; i < s.length; i++) { b[o + i] = s.charCodeAt(i); } }
+    function dura(ms) { return ms <= 10 ? 100 : ms; }               // misma norma que los navegadores
+
+    function leeWebp(b) {
+      if (cuatro(b, 12) !== 'VP8X' || !(b[20] & 2)) { return null; }
+      var r = { w: u24(b, 24) + 1, h: u24(b, 27) + 1, f: [] }, o = 12, id, n, p, q, fin, alfa;
+      while (o + 8 <= b.length) {
+        id = cuatro(b, o); n = u32(b, o + 4); p = o + 8;
+        if (p + n > b.length) { break; }                              // fichero cortado: se queda con lo que hay
+        if (id === 'ANMF' && n > 24) {
+          fin = p + n; q = p + 16; alfa = false;
+          while (q + 8 <= fin) { if (cuatro(b, q) === 'ALPH') { alfa = true; } q += 8 + u32(b, q + 4) + (u32(b, q + 4) & 1); }
+          r.f.push({ x: u24(b, p) * 2, y: u24(b, p + 3) * 2, w: u24(b, p + 6) + 1, h: u24(b, p + 9) + 1, ms: dura(u24(b, p + 12)),
+            mezcla: !(b[p + 15] & 2), quita: b[p + 15] & 1 ? 2 : 0, a: p + 16, z: fin, alfa: alfa });
+        }
+        o = p + n + (n & 1);
+      }
+      r.trozo = function (f) {
+        var c = new Uint8Array(f.alfa ? 30 : 12), t = f.z - f.a;
+        texto(c, 0, 'RIFF'); pon32(c, 4, c.length - 8 + t); texto(c, 8, 'WEBP');
+        if (f.alfa) {
+          texto(c, 12, 'VP8X'); pon32(c, 16, 10); c[20] = 16;
+          pon32(c, 24, f.w - 1); c[27] = (f.h - 1) & 255; c[28] = ((f.h - 1) >> 8) & 255; c[29] = ((f.h - 1) >> 16) & 255;
+        }
+        return new Blob([c, b.subarray(f.a, f.z)], { type: 'image/webp' });
+      };
+      return r;
+    }
+    function leeGif(b) {
+      var r = { w: u16(b, 6), h: u16(b, 8), f: [] }, o = 13, tg = b[10] & 128 ? 3 << ((b[10] & 7) + 1) : 0;
+      var global = b.subarray(13, 13 + tg), gce = null, ini, tl;
+      function bloques(q) { while (q < b.length && b[q]) { q += b[q] + 1; } return q + 1; }
+      o += tg;
+      while (o < b.length) {
+        if (b[o] === 0x21) { if (b[o + 1] === 0xF9) { gce = o; } o = bloques(o + 2); }
+        else if (b[o] === 0x2C) {
+          ini = o; tl = b[o + 9] & 128 ? 3 << ((b[o + 9] & 7) + 1) : 0;
+          o = bloques(o + 10 + tl + 1);
+          if (o > b.length) { break; }
+          r.f.push({ x: u16(b, ini + 1), y: u16(b, ini + 3), w: u16(b, ini + 5), h: u16(b, ini + 7), ms: dura(gce === null ? 0 : u16(b, gce + 4) * 10),
+            mezcla: true, quita: gce === null ? 0 : (b[gce + 3] >> 2) & 7, g: gce, a: ini, z: o });
+          gce = null;
+        } else { break; }
+      }
+      r.trozo = function (f) {
+        var c = new Uint8Array(b.subarray(0, 13)), d = new Uint8Array(b.subarray(f.a, f.a + 10)), partes;
+        texto(c, 0, 'GIF89a'); c[6] = f.w & 255; c[7] = f.w >> 8; c[8] = f.h & 255; c[9] = f.h >> 8;
+        d[1] = d[2] = d[3] = d[4] = 0;
+        partes = [c, global];
+        if (f.g !== null) { partes.push(b.subarray(f.g, f.g + 8)); }
+        partes.push(d, b.subarray(f.a + 10, f.z), new Uint8Array([0x3B]));
+        return new Blob(partes, { type: 'image/gif' });
+      };
+      return r;
+    }
+    function lee(buf) {
+      var b = new Uint8Array(buf), r = null;
+      if (b.length > 40 && cuatro(b, 0) === 'RIFF' && cuatro(b, 8) === 'WEBP') { r = leeWebp(b); }
+      else if (b.length > 20 && cuatro(b, 0) === 'GIF8') { r = leeGif(b); }
+      return r && r.f.length > 1 && r.w && r.h ? r : null;
+    }
+
+    function baja(url, cb) {
+      var d = { url: url, buf: null, fin: false, cb: cb || null, x: new XMLHttpRequest() };
+      function acaba(buf) { if (d.fin) { return; } d.fin = true; d.buf = buf; if (d.cb) { d.cb(buf); } }
+      d.x.open('GET', url, true); d.x.responseType = 'arraybuffer';
+      d.x.onload = function () { acaba(d.x.status >= 200 && d.x.status < 300 ? d.x.response : null); };
+      d.x.onerror = d.x.onabort = function () { acaba(null); };
+      d.x.send();
+      return d;
+    }
+    function tira(d) { if (d) { d.cb = null; if (!d.fin) { d.x.abort(); } d.buf = null; } }
+    function precarga(url) { if (pre && pre.url === url) { return; } tira(pre); pre = url ? baja(url) : null; }
+
+    /* listo(canvas): ya está pintado el primer fotograma
+     * falla(buf): no es animado o no se puede; usar <img> (buf = fichero ya descargado, o null) */
+    function abre(url, listo, falla) {
+      var vivo = true, bajada = null, bruto = null, adelanto = ADELANTO, an = null, lienzo, ctx, cola = [], pide = 0, toca = 0, cuando = 0, previo = null, copia = null, raf = 0;
+      var yo = { pintados: 0, tarde: 0, para: para };
+      function para() {
+        if (!vivo) { return; }
+        vivo = false; if (raf) { cancelAnimationFrame(raf); }
+        tira(bajada); bruto = null;
+        for (var i = 0; i < cola.length; i++) { if (cola[i].bmp && cola[i].bmp.close) { cola[i].bmp.close(); } }
+        cola = []; an = null; copia = null;
+        if (lienzo) { lienzo.width = lienzo.height = 1; }
+      }
+      function rinde() { if (vivo) { var b = bruto; para(); falla(b); } }
+      function llena() {
+        while (vivo && cola.length < Math.min(adelanto, an.f.length)) { pideUno(); }
+      }
+      function pideUno() {
+        var c = { f: an.f[pide], bmp: null, mal: false };
+        pide = (pide + 1) % an.f.length; cola.push(c);
+        window.createImageBitmap(an.trozo(c.f)).then(function (bmp) { if (vivo) { c.bmp = bmp; } else if (bmp.close) { bmp.close(); } },
+          function () { c.mal = true; if (!yo.pintados) { rinde(); } });
+      }
+      function pinta(c) {
+        var f = c.f, k;
+        if (toca === 0) { ctx.clearRect(0, 0, an.w, an.h); previo = null; }
+        if (previo) {
+          if (previo.quita === 2) { ctx.clearRect(previo.x, previo.y, previo.w, previo.h); }
+          else if (previo.quita === 3 && copia) { ctx.clearRect(0, 0, an.w, an.h); ctx.drawImage(copia, 0, 0); }
+        }
+        if (f.quita === 3) {
+          if (!copia) { copia = document.createElement('canvas'); copia.width = an.w; copia.height = an.h; }
+          k = copia.getContext('2d'); k.clearRect(0, 0, an.w, an.h); k.drawImage(lienzo, 0, 0);
+        }
+        if (c.bmp) {
+          if (!f.mezcla) { ctx.clearRect(f.x, f.y, f.w, f.h); }
+          ctx.drawImage(c.bmp, f.x, f.y);
+          if (c.bmp.close) { c.bmp.close(); }
+        }
+        previo = f; toca = (toca + 1) % an.f.length; yo.pintados++;
+      }
+      function paso(t) {
+        if (!vivo) { return; }
+        raf = requestAnimationFrame(paso);
+        if (t + 4 < cuando) { return; }
+        var c = cola[0];
+        if (!c.bmp && !c.mal) { yo.tarde++; return; }                 // aún no está: espera, no salta fotogramas
+        cola.shift(); pinta(c);
+        cuando = t - cuando > 60 ? t + c.f.ms : cuando + c.f.ms;
+        if (yo.pintados === 1) { listo(lienzo); if (!vivo) { return; } }
+        llena();
+      }
+      function llega(buf) {
+        if (!vivo) { return; }
+        bruto = buf;
+        try { an = buf && window.createImageBitmap && window.Promise ? lee(buf) : null; } catch (e) { an = null; }
+        if (!an) { rinde(); return; }
+        yo.n = an.f.length;
+        adelanto = Math.max(2, Math.min(ADELANTO, Math.floor(MEMORIA / (an.w * an.h * 4))));
+        lienzo = document.createElement('canvas'); lienzo.width = an.w; lienzo.height = an.h; ctx = lienzo.getContext('2d');
+        llena(); raf = requestAnimationFrame(paso);
+      }
+      if (pre && pre.url === url && !(pre.fin && !pre.buf)) { bajada = pre; pre = null; } else { precarga(null); }
+      if (!bajada) { bajada = baja(url, llega); }
+      else if (bajada.fin) { setTimeout(function () { llega(bajada.buf); }, 0); }
+      else { bajada.cb = llega; }
+      return yo;
+    }
+    return { abre: abre, precarga: precarga };
+  })();
+
   /* ---------- montaje ---------- */
   function monta() {
     if (!document.getElementById('nube-css')) {
@@ -265,7 +428,13 @@
     caja = document.createElement('div'); caja.id = 'nube';
     api.root.appendChild(caja);
   }
+  function paraAnimado() {
+    if (!foto.anim) { return; }
+    foto.anim.para(); foto.anim = null;
+    var c = caja && $('.nb-visor canvas'); if (c) { c.parentNode.removeChild(c); }
+  }
   function limpiaTimers() {
+    paraAnimado(); Animado.precarga(null);
     if (foto.timer) { clearTimeout(foto.timer); foto.timer = null; }
     if (foto.info) { clearTimeout(foto.info); foto.info = null; }
     if (vid.guarda) { clearInterval(vid.guarda); vid.guarda = null; }
@@ -521,7 +690,7 @@
     }
     if (it.tipo === 'video' || it.tipo === 'todo') {
       for (i = 0; i < ex.items.length; i++) { if (ex.items[i].tipo === 'video') { lista.push(ex.items[i]); } }
-      abreVideo(lista, it.tipo === 'todo' ? 0 : lista.indexOf(it));
+      abreVideo(lista, it.tipo === 'todo' ? 0 : lista.indexOf(it), it.tipo === 'todo');
     }
   }
   function teclaLista(k) {
@@ -553,27 +722,49 @@
     var it = foto.lista[foto.i], img = $('.nb-visor img'), url = rutaUrl(ex.ruta) + it.url, mi = foto.i;
     if (foto.timer) { clearTimeout(foto.timer); foto.timer = null; }
     img.className = 'oculto';
-    orientacion(url, function (o) {
-      if (pantalla !== 'foto' || mi !== foto.i) { return; }
-      var nueva = new Image();
-      nueva.onload = function () {
-        if (pantalla !== 'foto' || mi !== foto.i) { return; }
-        img.src = url;
-        img.className = o === 6 ? 'r90' : o === 3 ? 'r180' : o === 8 ? 'r270' : '';
-        precarga();
-        if (foto.pase) { foto.timer = setTimeout(function () { pasaFoto(1, true); }, SEG_PASE * 1000); }
-      };
-      nueva.onerror = function () {
-        if (pantalla !== 'foto' || mi !== foto.i) { return; }
-        if (!foto.pase) { infoFoto(t('noFoto')); }
-        if (foto.pase) { foto.timer = setTimeout(function () { pasaFoto(1, true); }, 2000); }
-      };
-      nueva.src = url;
-    });
+    paraAnimado();
+    if (esAnimable(it)) {
+      foto.anim = Animado.abre(url, function (lienzo) {
+        $('.nb-visor').insertBefore(lienzo, $('.nb-info')); img.removeAttribute('src');
+        fotoVista();
+      }, function (buf) {                        // no es animado (o no se puede): como cualquier foto, sin bajarla otra vez
+        foto.anim = null;
+        ponFoto(buf ? URL.createObjectURL(new Blob([buf], { type: /\.gif$/i.test(it.nombre) ? 'image/gif' : 'image/webp' })) : url, !!buf);
+      });
+    } else { ponFoto(url); }
     if (conInfo) { infoFoto(); } else { $('.nb-info').className = 'nb-info oculto'; }
+
+    function fotoVista() {
+      precarga();
+      if (foto.pase) { foto.timer = setTimeout(function () { pasaFoto(1, true); }, SEG_PASE * 1000); }
+    }
+    function ponFoto(url, propia) {
+      orientacion(url, function (o) {
+        if (pantalla !== 'foto' || mi !== foto.i) { return; }
+        var nueva = new Image();
+        nueva.onload = function () {
+          if (pantalla !== 'foto' || mi !== foto.i) { return; }
+          img.src = url;
+          img.className = o === 6 ? 'r90' : o === 3 ? 'r180' : o === 8 ? 'r270' : '';
+          if (propia) { img.onload = function () { img.onload = null; URL.revokeObjectURL(url); }; }
+          fotoVista();
+        };
+        nueva.onerror = function () {
+          if (pantalla !== 'foto' || mi !== foto.i) { return; }
+          if (!foto.pase) { infoFoto(t('noFoto')); }
+          if (foto.pase) { foto.timer = setTimeout(function () { pasaFoto(1, true); }, 2000); }
+        };
+        nueva.src = url;
+      });
+    }
   }
+  function esAnimable(it) { return /\.(gif|webp)$/i.test(it.nombre) && it.tam >= MIN_ANIMADO && it.tam <= MAX_ANIMADO; }
   function precarga() {
     var sig = foto.lista[(foto.i + 1) % foto.lista.length];
+    if (sig && foto.lista.length > 1 && /\.(gif|webp)$/i.test(sig.nombre) && sig.tam >= MIN_ANIMADO) {
+      if (sig.tam <= MAX_PRECARGA) { Animado.precarga(rutaUrl(ex.ruta) + sig.url); }
+      return;
+    }
     if (sig && foto.lista.length > 1) { var p = new Image(); p.src = rutaUrl(ex.ruta) + sig.url; }
   }
   function infoFoto(aviso) {
@@ -628,14 +819,16 @@
     guarda('gh_nube_pos', JSON.stringify(p));
   }
   function claveVideo(it) { return rutaUrl(ex.ruta).slice(base.length) + it.url; }
-  function abreVideo(lista, i) {
-    pantalla = 'video'; vid.lista = lista; vid.i = Math.max(0, i);
+  function abreVideo(lista, i, todo) {
+    pantalla = 'video'; vid.todo = !!todo; vid.lista = lista; vid.i = Math.max(0, i);
     caja.innerHTML = '<div class="nb-visor"><video></video><div class="nb-info oculto"></div></div>';
     vid.el = $('video');
     var v = vid.el;
     v.addEventListener('timeupdate', pintaBarra);
     /* nombre, barra y controles solo cuando se pulsa el mando (como en el pase de fotos) */
     v.addEventListener('ended', finVideo);
+    /* los cortos se repiten hasta pulsar una flecha o Atrás; en «Ver todos los vídeos» se pasa al siguiente */
+    v.addEventListener('loadedmetadata', function () { v.loop = !vid.todo && v.duration > 0 && v.duration <= SEG_BUCLE; });
     v.addEventListener('error', function () {
       if (pantalla !== 'video') { return; }
       log('vídeo error ' + (v.error ? v.error.code : '?') + ' ' + vid.lista[vid.i].nombre);
@@ -647,6 +840,7 @@
   function cargaVideo(preguntar) {
     var it = vid.lista[vid.i], v = vid.el, guardada = posiciones()[claveVideo(it)];
     quitaCentro(); vid.pregunta = null;
+    v.loop = false;
     v.src = rutaUrl(ex.ruta) + it.url;
     if (vid.guarda) { clearInterval(vid.guarda); }
     vid.guarda = setInterval(function () {
@@ -678,7 +872,7 @@
     var it = vid.lista[vid.i], v = vid.el, info = $('.nb-info');
     info.innerHTML = '<b>' + esc(it.nombre.replace(/\.[^.]+$/, '')) + '</b>' + (vid.lista.length > 1 ? ' · ' + (vid.i + 1) + ' / ' + vid.lista.length : '') +
       (v.paused && !aviso ? ' · ❚❚' : '') + (aviso ? ' · ' + esc(aviso) : '') +
-      '<div class="nb-barra"><i></i></div><span class="tp"></span><div class="ay">' + esc(t('ayudaVideo')) + '</div>';
+      '<div class="nb-barra"><i></i></div><span class="tp"></span><div class="ay">' + esc(t(v.loop ? 'ayudaBucle' : 'ayudaVideo')) + '</div>';
     info.className = 'nb-info';
     pintaBarra();
     if (vid.barra) { clearTimeout(vid.barra); }
@@ -702,6 +896,7 @@
     guardaPos(claveVideo(vid.lista[vid.i]), null);
     siguienteVideo(); // sin aviso: pasa directamente al siguiente (o vuelve a la carpeta si era el último)
   }
+  function otroVideo(d) { var n = vid.lista.length; if (n > 1) { vid.i = (vid.i + d + n) % n; cargaVideo(true); } else { infoVideo(); } }
   function siguienteVideo() {
     if (vid.sig) { clearInterval(vid.sig.t); vid.sig = null; }
     if (vid.i + 1 >= vid.lista.length) { volverDeVideo(); return; }
@@ -753,6 +948,9 @@
       if (k === 415) { reproduce(v); } else if (k === 19) { v.pause(); } else if (v.paused) { reproduce(v); } else { v.pause(); }
       infoVideo();
     }
+    else if (v.loop && (k === 37 || k === 412)) { otroVideo(-1); }
+    else if (v.loop && (k === 39 || k === 417)) { otroVideo(1); }
+    else if (v.loop && (k === 38 || k === 40)) { infoVideo(); }
     else if (k === 37 || k === 412) { salta(-10); }
     else if (k === 39 || k === 417) { salta(30); }
     else if (k === 38) { salta(300); }
